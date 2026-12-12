@@ -1,0 +1,900 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import LocationMap from '../components/LocationMap.astro';
+import Footer from '../components/Footer.astro';
+import { prisma } from '../lib/prisma';
+
+export const prerender = false;
+
+// Data kamar selalu dibaca segar dari database (sama dengan panel admin) tanpa cache browser/proxy
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+let rooms: Awaited<ReturnType<typeof prisma.room.findMany>> = [];
+let dbError: string | null = null;
+
+try {
+  rooms = await prisma.room.findMany({
+    orderBy: { roomNumber: 'asc' },
+  });
+} catch (err: any) {
+  console.error('[Prisma Error on /]:', err?.message || err);
+  dbError =
+    'Database PostgreSQL belum terhubung atau tabel belum dimigrasi. Jalankan perintah "npx prisma db push" dan "npm run db:seed" di terminal.';
+}
+
+const availableCount = rooms.filter((r) => r.status === 'AVAILABLE').length;
+const minPrice = rooms.length ? Math.min(...rooms.map((r) => r.priceMonthly)) : null;
+const formatIDR = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+
+const TYPE_IMAGES: Record<string, string[]> = {
+  'Executive Suite': [
+    'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?q=80&w=1400&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?q=80&w=1400&auto=format&fit=crop',
+  ],
+  'Mezzanine Studio': [
+    'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=1400&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?q=80&w=1400&auto=format&fit=crop',
+  ],
+  'Deluxe Compact': [
+    'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?q=80&w=1400&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?q=80&w=1400&auto=format&fit=crop',
+  ],
+};
+const FALLBACK_IMAGES = [
+  'https://images.unsplash.com/photo-1493809842364-78817add7ffb?q=80&w=1400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1554995207-c18c203602cb?q=80&w=1400&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?q=80&w=1400&auto=format&fit=crop',
+];
+const imageFor = (type: string, index: number) => {
+  const pool = TYPE_IMAGES[type] ?? FALLBACK_IMAGES;
+  return pool[index % pool.length];
+};
+
+// Galeri foto per kamar (maks. 5 dari admin) diteruskan ke modal detail publik
+const roomGalleries: Record<string, string[]> = {};
+rooms.forEach((room, i) => {
+  roomGalleries[room.id] =
+    room.images && room.images.length > 0 ? room.images : room.imageUrl ? [room.imageUrl] : [imageFor(room.type, i)];
+});
+
+const roomTypes = [...new Set(rooms.map((r) => r.type))];
+const flagshipPreference = ['Mezzanine Studio', 'Executive Suite'];
+const flagshipTypes = [
+  ...flagshipPreference.filter((t) => roomTypes.includes(t)),
+  ...roomTypes.filter((t) => !flagshipPreference.includes(t)),
+].slice(0, 2);
+
+const FLAGSHIP_META: Record<string, { label: string; audience: string; fallbackDesc: string }> = {
+  'Mezzanine Studio': {
+    label: 'KAMAR MEZZANINE',
+    audience: 'Mahasiswa pascasarjana & profesional muda',
+    fallbackDesc:
+      'Konsep dua tingkat yang memisahkan ruang kerja di bawah dan area istirahat di atas dirancang untuk ritme hidup yang fokus dan privat.',
+  },
+  'Executive Suite': {
+    label: 'KAMAR EKSEKUTIF',
+    audience: 'Dosen, peneliti & eksekutif muda',
+    fallbackDesc:
+      'Suite berukuran lapang dengan kamar mandi dalam, water heater, dan living essentials standar hotel dalam ritme rumah kost eksklusif.',
+  },
+  'Deluxe Compact': {
+    label: 'KAMAR KOMPAK',
+    audience: 'Mahasiswa & profesional efisien',
+    fallbackDesc:
+      'Desain efisien dengan pencahayaan alami maksimal semua kebutuhan esensial terpenuhi tanpa ruang terbuang.',
+  },
+};
+
+const typeSummary = (type: string) => {
+  const list = rooms.filter((r) => r.type === type);
+  const coverRoom = list.find((r) => (r.images && r.images.length > 0) || r.imageUrl);
+  return {
+    count: list.length,
+    available: list.filter((r) => r.status === 'AVAILABLE').length,
+    minPrice: list.length ? Math.min(...list.map((r) => r.priceMonthly)) : null,
+    sizes: [...new Set(list.map((r) => r.sizeSqm))].sort((a, b) => a - b),
+    desc: list.find((r) => r.description)?.description ?? null,
+    image: coverRoom ? (coverRoom.images?.[0] ?? coverRoom.imageUrl ?? null) : null,
+  };
+};
+
+const STATUS_STYLES: Record<string, { label: string; classes: string }> = {
+  AVAILABLE: { label: 'Tersedia', classes: 'bg-emerald-600 text-white' },
+  BOOKED: { label: 'Dipesan · Verifikasi', classes: 'bg-gold text-ink' },
+  OCCUPIED: { label: 'Terisi', classes: 'bg-ink/85 text-white' },
+  MAINTENANCE: { label: 'Perawatan', classes: 'bg-red-700 text-white' },
+};
+
+const TRUST_ITEMS = [
+  {
+    num: '01',
+    title: 'Transparansi Real-Time',
+    desc: 'Pilih nomor kamar spesifik dan pantau ketersediaan langsung dari sistem tanpa calo, tanpa biaya tersembunyi.',
+  },
+  {
+    num: '02',
+    title: 'Pengelolaan On-Site 24 Jam',
+    desc: 'CCTV, penjaga kawasan, kebersihan rutin, dan teknisi siaga di lokasi setiap hari.',
+  },
+  {
+    num: '03',
+    title: 'Smart Living Terintegrasi',
+    desc: 'Smart door lock, monitoring listrik, dan layanan pengelola dalam satu aplikasi penghuni.',
+  },
+];
+
+const ADVANTAGES = [
+  {
+    num: '01',
+    title: 'Keamanan Berlapis',
+    desc: 'Gerbang utama terkontrol, CCTV di area publik, dan akses kamar berbasis smart lock pribadi.',
+  },
+  {
+    num: '02',
+    title: 'Privasi Terjaga',
+    desc: 'Kamar mandi dalam, ruang kerja ergonomis, dan sirkulasi udara silang untuk ketenangan maksimal.',
+  },
+  {
+    num: '03',
+    title: 'Layanan Tata Graha',
+    desc: 'Pembersihan area bersama terjadwal dan dukungan perawatan kamar melalui aplikasi.',
+  },
+  {
+    num: '04',
+    title: 'Dataran Tinggi Bebas Banjir',
+    desc: 'Berada di Jl. Mulawarman Raya, Kota Semarang kawasan dataran tinggi yang kering dan sejuk.',
+  },
+];
+---
+
+<MainLayout title="The Tjakra Rumah Kost Eksklusif & Smart Living di Semarang">
+  <Navbar />
+
+  {dbError && (
+    <div class="fixed inset-x-0 top-[76px] z-40 border-b border-red-800 bg-red-700 px-4 py-3 text-center text-xs font-medium text-white sm:text-sm">
+      ⚠️ {dbError}
+    </div>
+  )}
+
+  <!-- HERO -->
+  <section id="beranda" class="relative flex min-h-[100svh] flex-col bg-ink text-white">
+    <div class="absolute inset-0 overflow-hidden">
+      <img
+        data-hero-img="eksterior"
+        src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=2400&auto=format&fit=crop"
+        alt="Eksterior rumah kost premium The Tjakra pada senja hari"
+        class="h-full w-full object-cover opacity-100 transition-opacity duration-1000"
+        loading="eager"
+      />
+      <img
+        data-hero-img="interior"
+        src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?q=80&w=2400&auto=format&fit=crop"
+        alt="Interior kamar kost modern dengan pencahayaan alami"
+        class="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-1000"
+        loading="lazy"
+      />
+      <div class="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/30"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-ink/70 via-transparent to-transparent"></div>
+    </div>
+
+    <div class="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-end px-4 pb-14 pt-36 sm:px-6 lg:px-8">
+      <div class="max-w-3xl" data-reveal>
+        <p class="mb-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.34em] text-gold-light">
+          
+          Rumah Kost Eksklusif · Kota Semarang
+        </p>
+        <h1 class="font-display text-4xl font-medium leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+          Rumah kost eksklusif di jantung <em class="italic text-gold-light">Tembalang</em>, Semarang.
+        </h1>
+        <p class="mt-6 max-w-xl text-base leading-relaxed text-white/78 sm:text-lg">
+          The Tjakra menghadirkan hunian kost terkelola profesional di Kota Semarang bagi siapa saja yang mengutamakan
+          kenyamanan, standar manajemen modern, teknologi smart living, dan lokasi strategis di Semarang.
+        </p>
+
+        <div class="mt-9 flex flex-wrap items-center gap-4">
+          <a
+            href="#kamar"
+            class="rounded-full bg-gold px-6 py-3 text-sm font-bold tracking-wide text-ink shadow-lux transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:px-8 sm:py-3.5"
+          >
+            Jelajahi Kamar
+            {availableCount > 0 && <span class="font-semibold text-ink/70">· {availableCount} tersedia</span>}
+          </a>
+          <a
+            href="#lokasi"
+            class="rounded-full border border-white/40 px-6 py-3 text-sm font-bold tracking-wide text-white backdrop-blur-sm transition hover:border-white hover:bg-white/10 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 sm:px-8 sm:py-3.5"
+          >
+            Cek Lokasi &amp; Akses
+          </a>
+        </div>
+      </div>
+
+      <div class="mt-12 flex flex-wrap items-center justify-between gap-4" data-reveal>
+        <div class="flex items-center gap-2" role="tablist" aria-label="Galeri utama">
+          <button
+            type="button"
+            data-hero-tab="eksterior"
+            class="hero-tab is-active rounded-full border border-white/35 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/85 transition hover:border-gold hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+          >
+            Eksterior
+          </button>
+          <button
+            type="button"
+            data-hero-tab="interior"
+            class="hero-tab rounded-full border border-white/35 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/85 transition hover:border-gold hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+          >
+            Interior
+          </button>
+        </div>
+        <p class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-white/55">
+          Scroll
+          
+        </p>
+      </div>
+
+      <div class="mt-10 grid gap-8 pt-9 md:grid-cols-3" data-reveal>
+        {
+          TRUST_ITEMS.map((item) => (
+            <div>
+              <span class="text-[11px] font-bold tracking-[0.28em] text-gold">
+                {item.num} · {item.title.toUpperCase()}
+              </span>
+              <p class="mt-2 max-w-sm text-sm leading-relaxed text-white/68">{item.desc}</p>
+            </div>
+          ))
+        }
+      </div>
+
+      {minPrice && (
+        <p class="mt-9 text-xs font-semibold uppercase tracking-[0.22em] text-white/50">
+          Mulai <span class="text-gold-light">{formatIDR(minPrice)}</span> / bulan booking langsung, tanpa perantara
+        </p>
+      )}
+    </div>
+  </section>
+
+  <!-- PILIHAN HUNIAN -->
+  <section id="pilihan-hunian" class="scroll-mt-24 py-16 sm:py-28">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="mb-14 flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
+        <div class="max-w-2xl">
+          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.34em] text-gold-dark">
+             Tipe Kamar Kost
+          </p>
+          <h2 class="mt-4 font-display text-4xl font-medium leading-tight tracking-tight sm:text-5xl">
+            Dua karakter, satu kawasan.
+          </h2>
+        </div>
+        <p class="max-w-md text-sm leading-relaxed text-stone-600 md:text-right">
+          The Tjakra menghadirkan dua tipe kamar kost utama di Jl. Mulawarman Raya, Kota Semarang
+          menyesuaikan ritme belajar, mengajar, dan bekerja penghuninya.
+        </p>
+      </div>
+
+      {
+        rooms.length === 0 ? (
+          <p class="rounded-2xl border border-sand bg-white p-8 text-center text-sm text-stone-500">
+            Data tipe kamar kost akan tampil setelah kamar dimuat dari database.
+          </p>
+        ) : (
+          <div class="grid gap-10 md:grid-cols-2 md:gap-8">
+            {flagshipTypes.map((type, i) => {
+              const s = typeSummary(type);
+              const meta = FLAGSHIP_META[type];
+              return (
+                <article class="group" data-reveal>
+                  <a href="#kamar" class="block overflow-hidden rounded-2xl shadow-card">
+                    <img
+                      src={s.image ?? imageFor(type, i * 2)}
+                      alt={`Suasana kamar ${type} The Tjakra`}
+                      class="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-[1.04]"
+                      loading="lazy"
+                    />
+                  </a>
+                  <div class="mt-6 flex items-start justify-between gap-4">
+                    <span class="text-[11px] font-bold uppercase tracking-[0.28em] text-gold-dark">
+                      {meta?.label ?? type.toUpperCase()}
+                    </span>
+                    <span class="text-right text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">
+                      Skala kawasan
+                      <span class="block text-xs normal-case tracking-normal text-stone-700">
+                        {s.count} kamar · {s.sizes.join('–')} m²
+                      </span>
+                    </span>
+                  </div>
+                  <h3 class="mt-2 font-display text-3xl font-medium tracking-tight">
+                    <a href="#kamar" class="transition group-hover:text-gold-dark">
+                      {type}
+                    </a>
+                  </h3>
+                  <p class="mt-1 text-sm font-medium text-stone-500">
+                    Jl. Mulawarman Raya, Tembalang · {meta?.audience}
+                  </p>
+                  <p class="mt-3 max-w-lg text-sm leading-relaxed text-stone-600">
+                    {s.desc ?? meta?.fallbackDesc}
+                  </p>
+                  <div class="mt-5 flex items-center justify-between pt-4">
+                    <p class="text-sm text-stone-600">
+                      Mulai <strong class="font-display text-lg text-ink">{s.minPrice ? formatIDR(s.minPrice) : ''}</strong>
+                      <span class="text-stone-500"> /bln</span>
+                      <span class="mx-2 text-sand">|</span>
+                      <span class="font-semibold text-emerald-700">{s.available} tersedia</span>
+                    </p>
+                    <a
+                      href="#kamar"
+                      class="text-sm font-bold tracking-wide text-ink underline decoration-gold decoration-2 underline-offset-4 transition hover:text-gold-dark"
+                    >
+                      Lihat Kamar →
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <!-- KATALOG KAMAR -->
+  <section id="kamar" class="scroll-mt-20 bg-cream/60 py-16 sm:py-28">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
+        <div>
+          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.34em] text-gold-dark">
+             Kamar &amp; Ketersediaan
+          </p>
+          <h2 class="mt-4 font-display text-4xl font-medium leading-tight tracking-tight sm:text-5xl">
+            Pilih kamar Anda.
+          </h2>
+        </div>
+        <p class="text-sm text-stone-600">
+          Menampilkan <strong class="text-ink">{rooms.length} total kamar</strong> ·{' '}
+          <span class="font-semibold text-emerald-700">{availableCount} kamar siap huni</span>
+        </p>
+      </div>
+
+      {rooms.length > 0 && (
+        <div class="mb-10 flex flex-wrap gap-2" role="group" aria-label="Filter kamar" data-reveal>
+          <button
+            type="button"
+            data-filter=""
+            class="filter-chip is-active rounded-full border border-ink bg-ink px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+          >
+            Semua Kamar
+          </button>
+          <button
+            type="button"
+            data-filter="AVAILABLE"
+            class="filter-chip rounded-full border border-sand bg-white px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+          >
+            Tersedia
+          </button>
+          {roomTypes.map((type) => (
+            <button
+              type="button"
+              data-filter={type}
+              class="filter-chip rounded-full border border-sand bg-white px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+            >
+              {type}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {rooms.length === 0 ? (
+        <div class="rounded-2xl border border-sand bg-white p-12 text-center shadow-card">
+          <p class="font-display text-xl text-ink">Belum ada data kamar kost yang ditampilkan.</p>
+          <p class="mx-auto mt-2 max-w-md text-sm text-stone-500">
+            Jalankan <code class="rounded bg-cream px-2 py-0.5 text-ink">npx prisma db push &amp;&amp; npm run db:seed</code> untuk
+            mengisi data kamar awal.
+          </p>
+        </div>
+      ) : (
+        <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+          {rooms.map((room, i) => {
+            const isAvailable = room.status === 'AVAILABLE';
+            const status = STATUS_STYLES[room.status] ?? STATUS_STYLES.OCCUPIED;
+            return (
+              <article
+                data-reveal
+                data-room-type={room.type}
+                data-room-status={room.status}
+                class="group flex flex-col overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-lux"
+              >
+                <div class="relative overflow-hidden">
+                  <img
+                    src={room.images?.[0] ?? room.imageUrl ?? imageFor(room.type, i)}
+                    alt={`Ilustrasi kamar ${room.type} nomor ${room.roomNumber}`}
+                    class="h-52 w-full object-cover transition duration-700 group-hover:scale-[1.05]"
+                    loading="lazy"
+                  />
+                  <div class="absolute inset-0 bg-gradient-to-t from-ink/55 via-transparent to-transparent" />
+                  <span
+                    class={`absolute left-4 top-4 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider shadow-card ${status.classes}`}
+                  >
+                    {status.label}
+                  </span>
+                  <p class="absolute bottom-3 left-4 text-[11px] font-bold uppercase tracking-[0.22em] text-white/85">
+                    Lantai {room.floor} · {room.sizeSqm} m²
+                  </p>
+                  {room.images && room.images.length > 1 && (
+                    <span class="absolute bottom-3 right-4 rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
+                      {room.images.length} foto
+                    </span>
+                  )}
+                </div>
+
+                <div class="flex flex-1 flex-col p-6">
+                  <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark">{room.type}</p>
+                  <h3 class="mt-1.5 font-display text-2xl font-medium tracking-tight text-ink">
+                    Kamar {room.roomNumber}
+                  </h3>
+                  <p class="mt-3 flex items-baseline gap-1.5">
+                    <span class="font-display text-[26px] font-semibold leading-none text-ink">
+                      {formatIDR(room.priceMonthly)}
+                    </span>
+                    <span class="text-xs text-stone-500">/ bulan</span>
+                  </p>
+                  <p class="mt-1 text-xs text-stone-500">
+                    Paket tahunan {formatIDR(room.priceYearly)}
+                    {room.priceYearly < room.priceMonthly * 12 && (
+                      <span class="ml-1 font-semibold text-emerald-700">
+                        · hemat {formatIDR(room.priceMonthly * 12 - room.priceYearly)}
+                      </span>
+                    )}
+                  </p>
+                  {room.description && (
+                    <p class="mt-3 line-clamp-2 text-sm leading-relaxed text-stone-600">{room.description}</p>
+                  )}
+
+                  <div class="mt-4 flex flex-wrap gap-1.5">
+                    {room.facilities.slice(0, 4).map((fac) => (
+                      <span class="rounded-full bg-cream px-2.5 py-1 text-[11px] font-medium text-stone-700">
+                        {fac}
+                      </span>
+                    ))}
+                    {room.facilities.length > 4 && (
+                      <span class="rounded-full bg-cream px-2.5 py-1 text-[11px] font-medium text-gold-dark">
+                        +{room.facilities.length - 4} lainnya
+                      </span>
+                    )}
+                  </div>
+
+                  <div class="mt-6 flex flex-col gap-2 min-[420px]:flex-row">
+                    <button
+                      type="button"
+                      data-room-detail-btn
+                      data-detail-title={`Kamar ${room.roomNumber}`}
+                      data-detail-type={room.type}
+                      data-detail-floor={room.floor}
+                      data-detail-size={room.sizeSqm}
+                      data-detail-price-monthly={formatIDR(room.priceMonthly)}
+                      data-detail-price-yearly={formatIDR(room.priceYearly)}
+                      data-detail-description={room.description ?? ''}
+                      data-detail-facilities={room.facilities.join('|')}
+                      data-detail-status={status.label}
+                      data-detail-available={String(isAvailable)}
+                      data-detail-room-id={room.id}
+                      data-detail-room-label={`Kamar ${room.roomNumber} (${room.type})`}
+                      class="flex-1 cursor-pointer rounded-full border border-gold-dark/50 bg-white px-3 py-3 text-sm font-bold tracking-wide text-gold-dark transition hover:border-gold-dark hover:bg-cream active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2"
+                    >
+                      Lihat Detail
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!isAvailable}
+                      data-room-id={room.id}
+                      data-room-label={`Kamar ${room.roomNumber} (${room.type})`}
+                      class={`open-booking-btn flex-[1.4] rounded-full px-3 py-3 text-sm font-bold tracking-wide transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 ${
+                        isAvailable
+                          ? 'bg-ink text-white shadow-card hover:bg-pine-800 cursor-pointer'
+                          : 'cursor-not-allowed bg-stone-100 text-stone-400'
+                      }`}
+                    >
+                      {isAvailable ? 'Booking Kamar Ini' : 'Kamar Tidak Tersedia'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <p id="filter-empty" class="mt-8 hidden text-center text-sm font-medium text-stone-500">
+        Tidak ada kamar yang sesuai dengan filter ini.
+      </p>
+    </div>
+  </section>
+
+  <!-- KEUNGGULAN -->
+  <section class="bg-white py-14 sm:py-20">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        {ADVANTAGES.map((item) => (
+          <div data-reveal class="pt-5">
+            <span class="font-display text-4xl font-medium text-gold">{item.num}</span>
+            <h3 class="mt-2 text-base font-bold tracking-tight text-ink">{item.title}</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-stone-600">{item.desc}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <LocationMap />
+  <Footer />
+
+  <!-- MODAL FORM BOOKING -->
+  <div id="booking-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-ink/70 p-4 backdrop-blur-sm">
+    <div class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-lux">
+      <div class="flex items-center justify-between bg-ink px-6 py-5 text-white">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Formulir Reservasi Kamar</span>
+          <h3 id="modal-room-title" class="mt-0.5 font-display text-xl font-medium">Booking Kamar</h3>
+        </div>
+        <button id="close-modal-btn" type="button" aria-label="Tutup formulir" class="text-2xl leading-none text-stone-400 transition hover:text-white">&times;</button>
+      </div>
+
+      <form id="booking-form" class="space-y-4 p-6">
+        <input type="hidden" id="booking-room-id" name="roomId" />
+
+        <div>
+          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Nama Lengkap *</label>
+          <input type="text" name="tenantName" required placeholder="Sesuai KTP" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Nomor WhatsApp *</label>
+            <input type="tel" name="tenantPhone" required placeholder="0812xxxxxxxx" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Email</label>
+            <input type="email" name="tenantEmail" placeholder="nama@email.com" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Tanggal Mulai Huni *</label>
+            <input type="date" name="checkInDate" required class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Durasi Sewa *</label>
+            <select name="durationMonths" class="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30">
+              <option value="1">1 Bulan</option>
+              <option value="3">3 Bulan</option>
+              <option value="6">6 Bulan</option>
+              <option value="12">12 Bulan (Paket Tahunan)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Status / Kampus / Instansi</label>
+          <input type="text" name="institution" placeholder="Contoh: Mahasiswa UNDIP / Polines / Karyawan" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Catatan Tambahan</label>
+          <input type="text" name="notes" placeholder="Opsional" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
+        </div>
+
+        <div id="booking-alert" class="hidden rounded-lg p-3 text-sm"></div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" id="cancel-modal-btn" class="px-4 py-2.5 text-sm font-semibold text-stone-600 transition hover:text-ink">
+            Batal
+          </button>
+          <button type="submit" id="submit-booking-btn" class="rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-ink transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+            Konfirmasi Booking
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL KAMAR -->
+  <div
+    id="room-detail-modal"
+    class="fixed inset-0 z-[60] hidden items-center justify-center bg-ink/70 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detail-title"
+  >
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-lux">
+      <div class="relative overflow-hidden">
+        <img id="detail-image" src="" alt="Foto kamar" class="h-60 w-full object-cover sm:h-80" />
+        <div class="absolute inset-0 bg-gradient-to-t from-ink/55 via-transparent to-transparent"></div>
+        <span
+          id="detail-status"
+          class="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-ink shadow-card"
+        ></span>
+        <button
+          id="close-detail-btn"
+          type="button"
+          aria-label="Tutup detail kamar"
+          class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-ink/60 text-xl leading-none text-white backdrop-blur transition hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          &times;
+        </button>
+        <p class="absolute bottom-3 left-4 text-[11px] font-bold uppercase tracking-[0.22em] text-white/85">
+          Lantai <span id="detail-floor"></span> · <span id="detail-size"></span> m²
+        </p>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <div id="detail-gallery" class="mb-4 hidden flex-wrap gap-2"></div>
+        <p id="detail-type" class="text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark"></p>
+        <h3 id="detail-title" class="mt-1.5 font-display text-3xl font-medium tracking-tight text-ink"></h3>
+
+        <div class="mt-5 grid grid-cols-2 gap-4">
+          <div class="rounded-xl bg-cream p-4">
+            <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-500">Harga Bulanan</p>
+            <p class="mt-1 font-display text-xl font-semibold text-ink"><span id="detail-price-monthly"></span><span class="ml-1 text-xs font-normal text-stone-500">/ bulan</span></p>
+          </div>
+          <div class="rounded-xl bg-cream p-4">
+            <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-500">Paket Tahunan</p>
+            <p class="mt-1 font-display text-xl font-semibold text-ink" id="detail-price-yearly"></p>
+          </div>
+        </div>
+
+        <p id="detail-description" class="mt-5 text-sm leading-relaxed text-stone-600"></p>
+
+        <h4 class="mt-6 text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark">Fasilitas Kamar</h4>
+        <div id="detail-facilities" class="mt-3 flex flex-wrap gap-1.5"></div>
+
+        <div class="mt-8 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+          <button
+            type="button"
+            id="close-detail-btn-secondary"
+            class="rounded-full px-5 py-3 text-sm font-semibold text-stone-600 transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            Tutup
+          </button>
+          <button
+            type="button"
+            id="detail-book-btn"
+            data-room-id=""
+            data-room-label=""
+            class="open-booking-btn rounded-full bg-ink px-6 py-3 text-sm font-bold tracking-wide text-white shadow-card transition hover:bg-pine-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none"
+          >
+            Booking Kamar Ini
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</MainLayout>
+
+<style>
+  .hero-tab.is-active {
+    background: #b08d5f;
+    border-color: #b08d5f;
+    color: #121417;
+  }
+  .filter-chip.is-active {
+    background: #121417;
+    border-color: #121417;
+    color: #fff;
+  }
+</style>
+
+<script define:vars={{ roomGalleries }}>
+  // Hero gallery tabs (Eksterior / Interior)
+  document.querySelectorAll('[data-hero-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-hero-tab');
+      document.querySelectorAll('[data-hero-img]').forEach((img) => {
+        const active = img.getAttribute('data-hero-img') === target;
+        img.classList.toggle('opacity-100', active);
+        img.classList.toggle('opacity-0', !active);
+      });
+      document.querySelectorAll('[data-hero-tab]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+
+  // Room filters
+  const filterEmpty = document.getElementById('filter-empty');
+  document.querySelectorAll('[data-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('[data-filter]').forEach((c) => c.classList.toggle('is-active', c === chip));
+      const value = chip.getAttribute('data-filter') || '';
+      let visible = 0;
+      document.querySelectorAll('[data-room-type]').forEach((card) => {
+        const el = card;
+        const matches =
+          value === '' ||
+          el.getAttribute('data-room-type') === value ||
+          el.getAttribute('data-room-status') === value;
+        el.classList.toggle('hidden', !matches);
+        if (matches) visible++;
+      });
+      filterEmpty?.classList.toggle('hidden', visible > 0);
+    });
+  });
+
+  // Booking modal
+  const modal = document.getElementById('booking-modal');
+  const form = document.getElementById('booking-form');
+  const alertBox = document.getElementById('booking-alert');
+
+  // Room detail modal (foto, harga, deskripsi, fasilitas)
+  const detailModal = document.getElementById('room-detail-modal');
+  const detailBookBtn = document.getElementById('detail-book-btn');
+  const setDetailText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  const closeDetail = () => {
+    detailModal?.classList.add('hidden');
+    detailModal?.classList.remove('flex');
+    if (modal?.classList.contains('hidden')) document.body.style.overflow = '';
+  };
+
+  document.querySelectorAll('[data-room-detail-btn]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      const target = e.currentTarget;
+      const article = target.closest('article');
+      const img = article?.querySelector('img');
+      const detailImage = document.getElementById('detail-image');
+      const galleries = roomGalleries;
+      const gallery =
+        galleries[target.dataset.detailRoomId || '']?.length > 0
+          ? galleries[target.dataset.detailRoomId || '']
+          : img?.getAttribute('src')
+            ? [img.getAttribute('src')]
+            : [];
+      if (detailImage) {
+        detailImage.src = gallery[0] || '';
+        detailImage.alt = img?.getAttribute('alt') || 'Foto kamar';
+      }
+
+      const galleryEl = document.getElementById('detail-gallery');
+      if (galleryEl) {
+        galleryEl.innerHTML = '';
+        galleryEl.classList.toggle('hidden', gallery.length <= 1);
+        galleryEl.classList.toggle('flex', gallery.length > 1);
+        gallery.forEach((src, idx) => {
+          const thumb = document.createElement('button');
+          thumb.type = 'button';
+          thumb.className =
+            'detail-thumb relative h-14 w-20 shrink-0 overflow-hidden rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70';
+          const tim = document.createElement('img');
+          tim.src = src;
+          tim.alt = `Foto sudut kamar ${idx + 1}`;
+          tim.className = 'pointer-events-none h-full w-full object-cover';
+          thumb.appendChild(tim);
+          if (idx === 0) thumb.classList.add('ring-2', 'ring-gold-dark', 'ring-offset-2');
+          else thumb.classList.add('opacity-60', 'hover:opacity-100');
+          thumb.addEventListener('click', () => {
+            if (detailImage) detailImage.src = src;
+            galleryEl.querySelectorAll('.detail-thumb').forEach((t) => {
+              t.classList.remove('ring-2', 'ring-gold-dark', 'ring-offset-2');
+              t.classList.add('opacity-60');
+            });
+            thumb.classList.remove('opacity-60');
+            thumb.classList.add('ring-2', 'ring-gold-dark', 'ring-offset-2');
+          });
+          galleryEl.appendChild(thumb);
+        });
+      }
+
+      setDetailText('detail-title', target.dataset.detailTitle || '');
+      setDetailText('detail-type', target.dataset.detailType || '');
+      setDetailText('detail-floor', target.dataset.detailFloor || '-');
+      setDetailText('detail-size', target.dataset.detailSize || '-');
+      setDetailText('detail-status', target.dataset.detailStatus || '');
+      setDetailText('detail-price-monthly', target.dataset.detailPriceMonthly || '-');
+      setDetailText('detail-price-yearly', target.dataset.detailPriceYearly || '-');
+      setDetailText(
+        'detail-description',
+        target.dataset.detailDescription || 'Hubungi pengelola untuk informasi tambahan mengenai kamar ini.'
+      );
+
+      const facilitiesEl = document.getElementById('detail-facilities');
+      if (facilitiesEl) {
+        facilitiesEl.innerHTML = '';
+        (target.dataset.detailFacilities || '')
+          .split('|')
+          .map((f) => f.trim())
+          .filter(Boolean)
+          .forEach((fac) => {
+            const chip = document.createElement('span');
+            chip.className = 'rounded-full bg-cream px-2.5 py-1 text-[11px] font-medium text-stone-700';
+            chip.textContent = fac;
+            facilitiesEl.appendChild(chip);
+          });
+      }
+
+      if (detailBookBtn) {
+        detailBookBtn.setAttribute('data-room-id', target.dataset.detailRoomId || '');
+        detailBookBtn.setAttribute('data-room-label', target.dataset.detailRoomLabel || '');
+        const available = target.dataset.detailAvailable === 'true';
+        detailBookBtn.disabled = !available;
+        detailBookBtn.textContent = available ? 'Booking Kamar Ini' : 'Kamar Tidak Tersedia';
+      }
+
+      detailModal?.classList.remove('hidden');
+      detailModal?.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+
+  document.getElementById('close-detail-btn')?.addEventListener('click', closeDetail);
+  document.getElementById('close-detail-btn-secondary')?.addEventListener('click', closeDetail);
+  detailBookBtn?.addEventListener('click', closeDetail);
+  detailModal?.addEventListener('click', (e) => {
+    if (e.target === detailModal) closeDetail();
+  });
+
+  document.querySelectorAll('.open-booking-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      const target = e.currentTarget;
+      const roomId = target.getAttribute('data-room-id') || '';
+      const label = target.getAttribute('data-room-label') || '';
+
+      document.getElementById('booking-room-id').value = roomId;
+      document.getElementById('modal-room-title').textContent = label;
+      modal?.classList.remove('hidden');
+      modal?.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+
+  const closeModal = () => {
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+    alertBox?.classList.add('hidden');
+    document.body.style.overflow = '';
+  };
+
+  document.getElementById('close-modal-btn')?.addEventListener('click', closeModal);
+  document.getElementById('cancel-modal-btn')?.addEventListener('click', closeModal);
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (detailModal && !detailModal.classList.contains('hidden')) closeDetail();
+    else if (modal && !modal.classList.contains('hidden')) closeModal();
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('submit-booking-btn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Memproses...';
+
+    const formData = new FormData(form);
+    const payload = Object.fromEntries(formData.entries());
+
+    try {
+      const res = await fetch('/api/bookings/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || 'Gagal memproses booking');
+
+      if (alertBox) {
+        alertBox.className = 'p-3 rounded-lg text-sm bg-emerald-50 text-emerald-800 border border-emerald-200';
+        alertBox.textContent = `Booking berhasil! Kode Reservasi: ${data.booking.bookingCode}. Memuat ulang...`;
+        alertBox.classList.remove('hidden');
+      }
+
+      setTimeout(() => window.location.reload(), 1800);
+    } catch (err) {
+      if (alertBox) {
+        alertBox.className = 'p-3 rounded-lg text-sm bg-red-50 text-red-800 border border-red-200';
+        alertBox.textContent = err.message;
+        alertBox.classList.remove('hidden');
+      }
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Konfirmasi Booking';
+    }
+  });
+</script>

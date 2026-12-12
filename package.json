@@ -1,0 +1,17 @@
+{
+  "name": "tjakra-mulawarman-root",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Proxy agar perintah npm bisa dijalankan dari folder induk. Proyek utama ada di folder tjakra-mulawarman/",
+  "scripts": {
+    "dev": "npm --prefix tjakra-mulawarman run dev",
+    "start": "npm --prefix tjakra-mulawarman run start",
+    "build": "npm --prefix tjakra-mulawarman run build",
+    "preview": "npm --prefix tjakra-mulawarman run preview",
+    "db:generate": "npm --prefix tjakra-mulawarman run db:generate",
+    "db:migrate": "npm --prefix tjakra-mulawarman run db:migrate",
+    "db:push": "npm --prefix tjakra-mulawarman run db:push",
+    "db:seed": "npm --prefix tjakra-mulawarman run db:seed",
+    "db:studio": "npm --prefix tjakra-mulawarman run db:studio"
+  }
+}

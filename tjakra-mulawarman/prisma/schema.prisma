@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoomStatus {
+  AVAILABLE
+  BOOKED
+  OCCUPIED
+  MAINTENANCE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CANCELLED
+}
+
+enum Role {
+  SUPERADMIN
+  MANAGER
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      Role     @default(MANAGER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Room {
+  id           String              @id @default(cuid())
+  roomNumber   String              @unique
+  floor        Int
+  type         String
+  sizeSqm      Int
+  priceMonthly Int
+  priceYearly  Int
+  description   String?
+  imageUrl      String?
+  images        String[] @default([])
+  facilities    String[]
+  status       RoomStatus          @default(AVAILABLE)
+  smartLockId  String?
+  kwhMeterId   String?
+  bookings     Booking[]
+  tickets      MaintenanceTicket[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  bookingCode     String        @unique
+  roomId          String
+  room            Room          @relation(fields: [roomId], references: [id])
+  tenantName      String
+  tenantEmail     String
+  tenantPhone     String
+  institution     String?
+  checkInDate     DateTime
+  durationMonths  Int
+  totalAmount     Int
+  paymentProofUrl String?
+  notes           String?
+  status          BookingStatus @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model MaintenanceTicket {
+  id          String   @id @default(cuid())
+  roomId      String
+  room        Room     @relation(fields: [roomId], references: [id])
+  title       String
+  description String
+  isResolved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model VisitSchedule {
+  id          String   @id @default(cuid())
+  visitorName String
+  phone       String
+  visitDate   DateTime
+  notes       String?
+  isContacted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}

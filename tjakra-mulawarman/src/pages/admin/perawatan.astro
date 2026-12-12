@@ -1,0 +1,140 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import AdminShell from '../../components/AdminShell.astro';
+import { prisma } from '../../lib/prisma';
+import { getAdminSession } from '../../lib/auth';
+
+const session = getAdminSession(Astro.cookies);
+if (!session) {
+  return Astro.redirect('/admin/login');
+}
+
+let tickets: Awaited<ReturnType<typeof prisma.maintenanceTicket.findMany>> = [];
+let dbError: string | null = null;
+
+try {
+  tickets = await prisma.maintenanceTicket.findMany({
+    include: { room: true },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+  });
+} catch (err: any) {
+  console.error('[Prisma Error on /admin/perawatan]:', err?.message || err);
+  dbError = 'Gagal memuat data dari PostgreSQL. Periksa koneksi database Anda.';
+}
+
+const openTickets = tickets.filter((t) => !t.isResolved).length;
+
+const PILL_BASE =
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1';
+---
+
+<MainLayout title="Perawatan — Panel Pengelola The Tjakra">
+  <AdminShell>
+    {
+      dbError && (
+        <div class="mb-8 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700">
+          ⚠️ {dbError}
+        </div>
+      )
+    }
+
+    <section>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.3em] text-gold-dark">
+            <span class="h-px w-8 bg-gold" /> Perawatan
+          </p>
+          <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Tiket perawatan kamar</h2>
+        </div>
+        <p id="ticket-count" class="text-sm text-stone-500">{tickets.length} tiket · {openTickets} belum selesai</p>
+      </div>
+
+      <div class="mt-6 space-y-3">
+        {tickets.length === 0 && (
+          <p class="rounded-2xl border border-sand bg-white p-8 text-center text-sm text-stone-500 shadow-card">
+            Belum ada tiket perawatan. Tiket dari penghuni akan tampil di sini untuk ditindaklanjuti.
+          </p>
+        )}
+        {
+          tickets.map((t) => (
+            <div data-ticket-card class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-sand bg-white px-5 py-4 shadow-card">
+              <div>
+                <p class="font-semibold tracking-tight text-ink">{t.title}</p>
+                {t.description && <p class="mt-0.5 text-sm text-stone-600">{t.description}</p>}
+                <p class="mt-0.5 text-xs text-stone-500">
+                  Kamar {t.room.roomNumber} · {t.room.type} · {new Date(t.createdAt).toLocaleDateString('id-ID')}
+                </p>
+              </div>
+              <div class="flex items-center gap-3">
+                <span data-ticket-pill class={`${PILL_BASE} ${t.isResolved ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' : 'bg-amber-50 text-amber-700 ring-amber-600/25'}`}>
+                  <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                  {t.isResolved ? 'Selesai' : 'Belum Selesai'}
+                </span>
+                <button
+                  type="button"
+                  data-ticket-id={t.id}
+                  data-resolved={String(t.isResolved)}
+                  class="ticket-toggle-btn rounded-full border border-sand px-4 py-2 text-xs font-bold text-stone-600 transition hover:border-gold-dark hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60"
+                >
+                  {t.isResolved ? 'Tandai Belum Selesai' : 'Tandai Selesai'}
+                </button>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+  </AdminShell>
+</MainLayout>
+
+<script>
+  const toast = (window as any).__adminToast as (message: string, ok?: boolean) => void;
+
+  const PILL_BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1';
+  const TICKET_PILL: Record<string, { label: string; cls: string }> = {
+    true: { label: 'Selesai', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
+    false: { label: 'Belum Selesai', cls: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
+  };
+
+  function setPill(el: Element | null, key: string, map: Record<string, { label: string; cls: string }>) {
+    const meta = map[key];
+    if (!el || !meta) return;
+    el.className = `${PILL_BASE} ${meta.cls}`;
+    el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-current"></span>${meta.label}`;
+  }
+
+  document.querySelectorAll('.ticket-toggle-btn').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      const el = e.currentTarget as HTMLButtonElement;
+      const ticketId = el.dataset.ticketId;
+      const next = el.dataset.resolved !== 'true';
+      if (!ticketId) return;
+      el.disabled = true;
+      try {
+        const res = await fetch('/api/tickets/status', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticketId, isResolved: next }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal memperbarui tiket perawatan.');
+
+        const card = el.closest('[data-ticket-card]');
+        setPill(card?.querySelector('[data-ticket-pill]') ?? null, String(next), TICKET_PILL);
+        el.dataset.resolved = String(next);
+        el.textContent = next ? 'Tandai Belum Selesai' : 'Tandai Selesai';
+        const ticketCountEl = document.getElementById('ticket-count');
+        if (ticketCountEl) {
+          const allBtns = [...document.querySelectorAll('.ticket-toggle-btn')];
+          ticketCountEl.textContent = `${allBtns.length} tiket · ${allBtns.filter((b) => (b as HTMLButtonElement).dataset.resolved !== 'true').length} belum selesai`;
+        }
+        toast(next ? 'Tiket perawatan ditandai selesai.' : 'Tiket perawatan ditandai belum selesai.');
+      } catch (err: any) {
+        toast(err?.message || 'Gagal memperbarui tiket perawatan.', false);
+      } finally {
+        el.disabled = false;
+      }
+    });
+  });
+</script>

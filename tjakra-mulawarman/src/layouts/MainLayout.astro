@@ -1,0 +1,105 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = 'The Tjakra adalah rumah kost eksklusif & smart living di Jl. Mulawarman Raya, Tembalang - Banyumanik, Kota Semarang.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="id" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="/THE%20TJAKRA.png" />
+    <link rel="shortcut icon" type="image/png" href="/THE%20TJAKRA.png" />
+    <link rel="apple-touch-icon" type="image/png" href="/THE%20TJAKRA.png" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
+    <style is:global>
+      ::selection {
+        background: #b08d5f;
+        color: #121417;
+      }
+      .rv {
+        opacity: 0;
+        transform: translateY(26px);
+        transition:
+          opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+          transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .rv.in {
+        opacity: 1;
+        transform: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .rv {
+          opacity: 1;
+          transform: none;
+          transition: none;
+        }
+      }
+      .leaflet-container {
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+      /* Cegah overflow horizontal di layar kecil tanpa membuat scroll container baru */
+      body {
+        overflow-x: clip;
+      }
+      /* iOS Safari: font input <16px memicu auto-zoom saat fokus — paksa 16px hanya di mobile */
+      @media (max-width: 767px) {
+        input:not([type='checkbox']):not([type='radio']):not([type='file']),
+        select,
+        textarea {
+          font-size: 16px !important;
+        }
+      }
+    </style>
+    <noscript>
+      <style>
+        .rv {
+          opacity: 1;
+          transform: none;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body class="bg-ivory text-ink font-sans antialiased">
+    <slot />
+    <script is:inline>
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.12 }
+      );
+      document.querySelectorAll('[data-reveal]').forEach((el) => {
+        el.classList.add('rv');
+        observer.observe(el);
+      });
+    </script>
+  </body>
+</html>

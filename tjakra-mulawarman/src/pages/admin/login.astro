@@ -1,0 +1,75 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import { getAdminSession } from '../../lib/auth';
+
+const session = getAdminSession(Astro.cookies);
+if (session) {
+  return Astro.redirect('/admin');
+}
+
+const errorParam = Astro.url.searchParams.get('error');
+---
+
+<MainLayout title="Login Portal Pengelola — The Tjakra">
+  <div class="flex min-h-screen items-center justify-center bg-ink p-4">
+    <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-lux">
+      <div class="border-b border-gold/40 bg-ink px-8 py-8 text-white">
+        <p class="text-[10px] font-bold uppercase tracking-[0.32em] text-gold">The Tjakra · Semarang</p>
+        <h1 class="mt-2 font-display text-2xl font-medium tracking-tight">Portal Manajemen Pengelola</h1>
+        <p class="mt-1 text-xs text-stone-400">Rumah Kost Eksklusif The Tjakra · Rumah Kost Semarang</p>
+      </div>
+
+      <form method="POST" action="/api/auth/login" class="space-y-5 p-8">
+        {errorParam === '1' && (
+          <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            Email atau kata sandi pengelola tidak valid.
+          </div>
+        )}
+        {errorParam === 'db' && (
+          <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            Gagal terhubung ke database PostgreSQL. Pastikan database aktif dan seed sudah dijalankan.
+          </div>
+        )}
+
+        <div>
+          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600" for="login-email">
+            Email Pengelola
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            name="email"
+            required
+            placeholder="admin@tjakramulawarman.id"
+            class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
+          />
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600" for="login-password">
+            Kata Sandi
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            name="password"
+            required
+            placeholder="••••••••••••"
+            class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-full bg-ink py-3 text-sm font-bold tracking-wide text-white shadow-card transition hover:bg-pine-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2"
+        >
+          Masuk ke Sistem Manajemen
+        </button>
+
+        <div class="pt-1 text-center">
+          <a href="/" class="text-xs text-stone-500 transition hover:text-ink">&larr; Kembali ke halaman utama</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</MainLayout>

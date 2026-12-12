@@ -1,0 +1,213 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import AdminShell from '../../components/AdminShell.astro';
+import { prisma } from '../../lib/prisma';
+import { getAdminSession } from '../../lib/auth';
+
+const session = getAdminSession(Astro.cookies);
+if (!session) {
+  return Astro.redirect('/admin/login');
+}
+
+let visits: Awaited<ReturnType<typeof prisma.visitSchedule.findMany>> = [];
+let dbError: string | null = null;
+
+try {
+  visits = await prisma.visitSchedule.findMany({
+    orderBy: { visitDate: 'asc' },
+    take: 50,
+  });
+} catch (err: any) {
+  console.error('[Prisma Error on /admin/survei]:', err?.message || err);
+  dbError = 'Gagal memuat data dari PostgreSQL. Periksa koneksi database Anda.';
+}
+
+const waLink = (phone: string) => {
+  let digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  else if (digits && !digits.startsWith('62')) digits = `62${digits}`;
+  return `https://wa.me/${digits}`;
+};
+
+const uncontactedVisits = visits.filter((v) => !v.isContacted).length;
+
+const PILL_BASE =
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1';
+---
+
+<MainLayout title="Jadwal Survei — Panel Pengelola The Tjakra">
+  <AdminShell>
+    {
+      dbError && (
+        <div class="mb-8 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700">
+          ⚠️ {dbError}
+        </div>
+      )
+    }
+
+    <section>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.3em] text-gold-dark">
+            <span class="h-px w-8 bg-gold" /> Jadwal Survei
+          </p>
+          <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Permintaan survei lokasi</h2>
+        </div>
+        <p id="visit-count" class="text-sm text-stone-500">{visits.length} permintaan · {uncontactedVisits} belum dihubungi</p>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filter status survei">
+        {
+          [
+            { value: 'ALL', label: 'Semua' },
+            { value: 'UNCONTACTED', label: 'Belum Dihubungi' },
+            { value: 'CONTACTED', label: 'Sudah Dihubungi' },
+          ].map((f) => (
+            <button
+              type="button"
+              data-visit-filter={f.value}
+              class="visit-filter-btn rounded-full px-4 py-2 text-xs font-bold tracking-wide transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              {f.label}
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {visits.length === 0 && (
+          <p class="rounded-2xl border border-sand bg-white p-8 text-center text-sm text-stone-500 shadow-card sm:col-span-2 lg:col-span-3">
+            Belum ada jadwal survei masuk. Permintaan dari formulir website akan tampil di sini.
+          </p>
+        )}
+        {
+          visits.map((v) => (
+            <article data-visit-card data-contacted={String(v.isContacted)} class="flex flex-col rounded-2xl border border-sand bg-white p-5 shadow-card">
+              <div class="flex items-start justify-between gap-3">
+                <h3 class="font-semibold tracking-tight text-ink">{v.visitorName}</h3>
+                <span data-visit-pill class={`${PILL_BASE} ${v.isContacted ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' : 'bg-amber-50 text-amber-700 ring-amber-600/25'}`}>
+                  <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                  {v.isContacted ? 'Sudah Dihubungi' : 'Belum Dihubungi'}
+                </span>
+              </div>
+              <p class="mt-2 text-sm font-medium text-ink">
+                {new Date(v.visitDate).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              </p>
+              <p class="text-xs text-stone-500">WhatsApp: {v.phone}</p>
+              {v.notes && <p class="mt-3 border-l-2 border-gold pl-3 text-sm italic leading-relaxed text-stone-600">“{v.notes}”</p>}
+              <div class="mt-auto flex flex-wrap gap-2 pt-5">
+                <a
+                  href={waLink(v.phone)}
+                  target="_blank"
+                  rel="noopener"
+                  class="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+                >
+                  Chat WhatsApp
+                </a>
+                <button
+                  type="button"
+                  data-visit-id={v.id}
+                  data-contacted={String(v.isContacted)}
+                  class="visit-toggle-btn rounded-full border border-sand px-4 py-2 text-xs font-bold text-stone-600 transition hover:border-gold-dark hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60"
+                >
+                  {v.isContacted ? 'Tandai Belum Dihubungi' : 'Tandai Sudah Dihubungi'}
+                </button>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+  </AdminShell>
+</MainLayout>
+
+<script>
+  const toast = (window as any).__adminToast as (message: string, ok?: boolean) => void;
+
+  const PILL_BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1';
+  const VISIT_PILL: Record<string, { label: string; cls: string }> = {
+    true: { label: 'Sudah Dihubungi', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
+    false: { label: 'Belum Dihubungi', cls: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
+  };
+
+  function setPill(el: Element | null, key: string, map: Record<string, { label: string; cls: string }>) {
+    const meta = map[key];
+    if (!el || !meta) return;
+    el.className = `${PILL_BASE} ${meta.cls}`;
+    el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-current"></span>${meta.label}`;
+  }
+
+  let activeVisitFilter = 'ALL';
+  const visitFilterBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-visit-filter]')];
+  const visitCards = [...document.querySelectorAll<HTMLElement>('[data-visit-card]')];
+  const visitCountEl = document.getElementById('visit-count');
+
+  function paintVisitFilters() {
+    visitFilterBtns.forEach((btn) => {
+      const active = btn.dataset.visitFilter === activeVisitFilter;
+      btn.classList.toggle('bg-ink', active);
+      btn.classList.toggle('text-ivory', active);
+      btn.classList.toggle('border', !active);
+      btn.classList.toggle('border-sand', !active);
+      btn.classList.toggle('bg-white', !active);
+      btn.classList.toggle('text-stone-700', !active);
+      btn.classList.toggle('hover:border-gold-dark', !active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    let shown = 0;
+    visitCards.forEach((card) => {
+      const contacted = card.dataset.contacted === 'true';
+      const visible =
+        activeVisitFilter === 'ALL' ||
+        (activeVisitFilter === 'UNCONTACTED' && !contacted) ||
+        (activeVisitFilter === 'CONTACTED' && contacted);
+      card.classList.toggle('hidden', !visible);
+      if (visible) shown++;
+    });
+    const uncontactedTotal = visitCards.filter((c) => c.dataset.contacted !== 'true').length;
+    if (visitCountEl) {
+      visitCountEl.textContent =
+        activeVisitFilter === 'ALL'
+          ? `${visitCards.length} permintaan · ${uncontactedTotal} belum dihubungi`
+          : `Menampilkan ${shown} dari ${visitCards.length} permintaan · ${uncontactedTotal} belum dihubungi`;
+    }
+  }
+  visitFilterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeVisitFilter = btn.dataset.visitFilter ?? 'ALL';
+      paintVisitFilters();
+    });
+  });
+  paintVisitFilters();
+
+  document.querySelectorAll('.visit-toggle-btn').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      const el = e.currentTarget as HTMLButtonElement;
+      const visitId = el.dataset.visitId;
+      const next = el.dataset.contacted !== 'true';
+      if (!visitId) return;
+      el.disabled = true;
+      try {
+        const res = await fetch('/api/visits/status', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitId, isContacted: next }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal memperbarui status survei.');
+
+        const card = el.closest('[data-visit-card]');
+        if (card instanceof HTMLElement) card.dataset.contacted = String(next);
+        paintVisitFilters();
+        setPill(card?.querySelector('[data-visit-pill]') ?? null, String(next), VISIT_PILL);
+        el.dataset.contacted = String(next);
+        el.textContent = next ? 'Tandai Belum Dihubungi' : 'Tandai Sudah Dihubungi';
+        toast(next ? 'Permintaan survei ditandai sudah dihubungi.' : 'Permintaan survei ditandai belum dihubungi.');
+      } catch (err: any) {
+        toast(err?.message || 'Gagal memperbarui status survei.', false);
+      } finally {
+        el.disabled = false;
+      }
+    });
+  });
+</script>

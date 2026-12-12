@@ -1,0 +1,659 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import AdminShell from '../../components/AdminShell.astro';
+import { prisma } from '../../lib/prisma';
+import { getAdminSession } from '../../lib/auth';
+
+const session = getAdminSession(Astro.cookies);
+if (!session) {
+  return Astro.redirect('/admin/login');
+}
+
+let rooms: Awaited<ReturnType<typeof prisma.room.findMany>> = [];
+let dbError: string | null = null;
+
+try {
+  rooms = await prisma.room.findMany({ orderBy: { roomNumber: 'asc' } });
+} catch (err: any) {
+  console.error('[Prisma Error on /admin/kamar]:', err?.message || err);
+  dbError = 'Gagal memuat data dari PostgreSQL. Periksa koneksi database Anda.';
+}
+
+const formatIDR = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+const totalRooms = rooms.length;
+
+const PILL_BASE =
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 shadow-sm';
+const ROOM_STATUS_META: Record<string, { label: string; classes: string }> = {
+  AVAILABLE: { label: 'Tersedia', classes: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
+  BOOKED: { label: 'Dipesan', classes: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
+  OCCUPIED: { label: 'Terisi', classes: 'bg-stone-100 text-stone-700 ring-stone-400/30' },
+  MAINTENANCE: { label: 'Perawatan', classes: 'bg-red-50 text-red-700 ring-red-600/25' },
+};
+
+const inputClasses =
+  'w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
+const labelClasses = 'mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600';
+---
+
+<MainLayout title="Kelola Kamar — Panel Pengelola The Tjakra">
+  <AdminShell>
+    {
+      dbError && (
+        <div class="mb-8 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700">
+          ⚠️ {dbError}
+        </div>
+      )
+    }
+
+    <section>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.3em] text-gold-dark">
+            <span class="h-px w-8 bg-gold" /> Manajemen Kamar
+          </p>
+          <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Kontrol status kamar</h2>
+          <p class="mt-1 text-sm text-stone-500">Foto, harga, dan detail kamar di sini tampil langsung di website publik.</p>
+        </div>
+        <p id="room-count" class="text-sm text-stone-500">Menampilkan {totalRooms} dari {totalRooms} kamar</p>
+      </div>
+
+      <div class="mt-6 flex flex-col gap-4">
+        <div class="relative max-w-xl">
+          <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input
+            id="room-search"
+            type="search"
+            placeholder="Cari nomor kamar atau tipe… mis. A-101, Mezzanine"
+            class="w-full rounded-full border border-sand bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
+            aria-label="Cari kamar"
+          />
+        </div>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Filter status kamar">
+          <button type="button" data-room-filter="" class="room-filter-chip rounded-full bg-ink px-4 py-1.5 text-xs font-bold text-white transition active:scale-[0.97] hover:bg-pine-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Semua</button>
+          <button type="button" data-room-filter="AVAILABLE" class="room-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Tersedia</button>
+          <button type="button" data-room-filter="BOOKED" class="room-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Dipesan</button>
+          <button type="button" data-room-filter="OCCUPIED" class="room-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Terisi</button>
+          <button type="button" data-room-filter="MAINTENANCE" class="room-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Perawatan</button>
+        </div>
+      </div>
+
+      <div class="mt-6 grid items-start gap-6 lg:grid-cols-12">
+        <div class="lg:col-span-8">
+          {rooms.length === 0 ? (
+            <p class="rounded-2xl border border-sand bg-white p-10 text-center text-sm text-stone-500 shadow-card">Belum ada kamar. Tambahkan kamar pertama melalui formulir di samping.</p>
+          ) : (
+            <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {
+                rooms.map((room) => {
+                  const meta = ROOM_STATUS_META[room.status];
+                  const coverImage = room.images?.[0] ?? room.imageUrl;
+                  return (
+                    <article data-room-card data-status={room.status} data-room-number={room.roomNumber} data-search={`${room.roomNumber} ${room.type}`.toLowerCase()} class="overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition hover:border-gold/50">
+                      <div class="relative h-36 bg-pine">
+                        {coverImage ? (
+                          <img src={coverImage} alt={`Foto kamar ${room.roomNumber}`} class="h-full w-full object-cover" loading="lazy" />
+                        ) : (
+                          <div class="flex h-full flex-col items-center justify-center gap-1">
+                            <span class="font-display text-3xl font-medium text-gold-light/90">{room.roomNumber}</span>
+                            <span class="text-[10px] font-bold uppercase tracking-[0.24em] text-stone-400">Belum ada foto</span>
+                          </div>
+                        )}
+                        <span data-room-pill={room.id} data-room-pill-for={room.roomNumber} class={`${PILL_BASE} ${meta.classes} absolute left-3 top-3`}>
+                          <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                          {meta.label}
+                        </span>
+                        {room.images && room.images.length > 1 && (
+                          <span class="absolute bottom-3 right-3 rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
+                            {room.images.length} foto
+                          </span>
+                        )}
+                      </div>
+                      <div class="p-4">
+                        <div class="flex items-start justify-between gap-2">
+                          <div>
+                            <p class="font-bold tracking-tight text-ink">Kamar {room.roomNumber}</p>
+                            <p class="text-xs text-stone-500">{room.type} · Lt. {room.floor}</p>
+                          </div>
+                        </div>
+                        <p class="mt-2.5 text-sm text-ink">
+                          <span class="font-display text-lg font-semibold">{formatIDR(room.priceMonthly)}</span>
+                          <span class="text-xs text-stone-500"> /bln · {room.sizeSqm} m²</span>
+                        </p>
+                        <p class="mt-1 line-clamp-1 text-xs text-stone-500">{room.facilities.join(' · ')}</p>
+                        <div class="mt-3.5 flex gap-2">
+                          <select
+                            data-room-id={room.id}
+                            data-prev={room.status}
+                            aria-label={`Status kamar ${room.roomNumber}`}
+                            class="room-status-select min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-semibold transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30 disabled:opacity-60"
+                          >
+                            <option value="AVAILABLE" selected={room.status === 'AVAILABLE'}>AVAILABLE (Tersedia)</option>
+                            <option value="BOOKED" selected={room.status === 'BOOKED'}>BOOKED (Dipesan)</option>
+                            <option value="OCCUPIED" selected={room.status === 'OCCUPIED'}>OCCUPIED (Terisi)</option>
+                            <option value="MAINTENANCE" selected={room.status === 'MAINTENANCE'}>MAINTENANCE (Perbaikan)</option>
+                          </select>
+                          <button
+                            type="button"
+                            data-room-edit={room.id}
+                            class="room-edit-btn shrink-0 rounded-lg bg-cream px-3.5 text-xs font-bold text-ink transition hover:bg-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                          >
+                            Edit Kamar
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })
+              }
+            </div>
+          )}
+          <p id="room-empty" class="hidden rounded-2xl border border-sand bg-white p-10 text-center text-sm text-stone-500 shadow-card">Tidak ada kamar yang sesuai dengan pencarian/filter ini.</p>
+        </div>
+
+        <div class="rounded-2xl border border-sand bg-white shadow-card lg:col-span-4">
+          <div class="border-b border-sand px-6 py-4">
+            <h3 class="font-display text-xl font-medium tracking-tight text-ink">Tambah Kamar Kost Baru</h3>
+            <p class="mt-0.5 text-xs text-stone-500">Harga tahunan otomatis = 11 × harga bulanan.</p>
+          </div>
+          <form id="add-room-form" class="space-y-4 p-6">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class={labelClasses} for="room-number">No. Kamar</label>
+                <input id="room-number" type="text" name="roomNumber" required placeholder="C-301" class={inputClasses} />
+              </div>
+              <div>
+                <label class={labelClasses} for="room-floor">Lantai</label>
+                <input id="room-floor" type="number" name="floor" required min="1" value="3" class={inputClasses} />
+              </div>
+            </div>
+            <div>
+              <label class={labelClasses} for="room-type">Tipe Kamar</label>
+              <input id="room-type" type="text" name="type" required placeholder="Executive Suite" class={inputClasses} />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class={labelClasses} for="room-size">Luas (m²)</label>
+                <input id="room-size" type="number" name="sizeSqm" required min="1" value="20" class={inputClasses} />
+              </div>
+              <div>
+                <label class={labelClasses} for="room-price">Harga / Bulan (Rp)</label>
+                <input id="room-price" type="number" name="priceMonthly" required min="0" value="2300000" class={inputClasses} />
+              </div>
+            </div>
+            <div>
+              <label class={labelClasses} for="room-facilities">Fasilitas (pisahkan koma)</label>
+              <input id="room-facilities" type="text" name="facilities" required value="AC Inverter, Smart Lock, WiFi 6, Water Heater" class={inputClasses} />
+            </div>
+            <div>
+              <label class={labelClasses} for="room-desc">Deskripsi</label>
+              <textarea id="room-desc" name="description" rows="2" placeholder="Gambaran singkat kamar (tampil di website publik)" class={inputClasses}></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class={labelClasses} for="room-smart-lock">ID Smart Lock (opsional)</label>
+                <input id="room-smart-lock" type="text" name="smartLockId" placeholder="TJK-BLE-…" class={inputClasses} />
+              </div>
+              <div>
+                <label class={labelClasses} for="room-kwh">ID Meter kWh (opsional)</label>
+                <input id="room-kwh" type="text" name="kwhMeterId" placeholder="KWH-…" class={inputClasses} />
+              </div>
+            </div>
+            <div>
+              <label class={labelClasses} for="add-room-images">Foto Kamar — hingga 5 foto</label>
+              <input id="add-room-images" type="file" accept="image/*" multiple class="w-full text-xs text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2 file:text-xs file:font-bold file:text-ink hover:file:bg-gold-light" />
+              <div id="add-room-previews" class="mt-3 flex flex-wrap gap-2"></div>
+              <p class="mt-1.5 text-[11px] text-stone-400">Upload sampai 5 foto sudut kamar/kost. Otomatis dikompresi; foto pertama menjadi sampul di website publik.</p>
+            </div>
+            <p id="add-room-feedback" class="hidden rounded-lg p-3 text-sm"></p>
+            <button
+              type="submit"
+              id="add-room-submit-btn"
+              class="w-full rounded-full bg-ink py-3 text-sm font-bold tracking-wide text-white transition hover:bg-pine-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              + Simpan Kamar
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </AdminShell>
+
+  <!-- Modal Ubah Kamar -->
+  <div id="room-edit-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-lux">
+      <div class="flex items-center justify-between bg-ink px-6 py-5 text-white">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Manajemen Kamar</span>
+          <h3 id="edit-modal-title" class="mt-0.5 font-display text-xl font-medium">Ubah Kamar</h3>
+        </div>
+        <button id="close-edit-modal" type="button" aria-label="Tutup" class="text-2xl leading-none text-stone-400 transition hover:text-white">&times;</button>
+      </div>
+
+      <form id="edit-room-form" class="grid gap-4 p-6 sm:grid-cols-2">
+        <input type="hidden" id="edit-room-id" />
+        <div>
+          <label class={labelClasses} for="edit-room-number">No. Kamar</label>
+          <input id="edit-room-number" type="text" required class={inputClasses} />
+        </div>
+        <div>
+          <label class={labelClasses} for="edit-room-floor">Lantai</label>
+          <input id="edit-room-floor" type="number" required min="1" class={inputClasses} />
+        </div>
+        <div>
+          <label class={labelClasses} for="edit-room-type">Tipe Kamar</label>
+          <input id="edit-room-type" type="text" required class={inputClasses} />
+        </div>
+        <div>
+          <label class={labelClasses} for="edit-room-status">Status</label>
+          <select id="edit-room-status" class={inputClasses}>
+            <option value="AVAILABLE">AVAILABLE (Tersedia)</option>
+            <option value="BOOKED">BOOKED (Dipesan)</option>
+            <option value="OCCUPIED">OCCUPIED (Terisi)</option>
+            <option value="MAINTENANCE">MAINTENANCE (Perbaikan)</option>
+          </select>
+        </div>
+        <div>
+          <label class={labelClasses} for="edit-room-size">Luas (m²)</label>
+          <input id="edit-room-size" type="number" required min="1" class={inputClasses} />
+        </div>
+        <div>
+          <label class={labelClasses} for="edit-room-price">Harga / Bulan (Rp)</label>
+          <input id="edit-room-price" type="number" required min="0" class={inputClasses} />
+        </div>
+        <div class="sm:col-span-2">
+          <label class={labelClasses} for="edit-room-yearly">Harga / Tahun (Rp)</label>
+          <input id="edit-room-yearly" type="number" min="0" placeholder="Otomatis 11 × harga bulanan bila dikosongkan" class={inputClasses} />
+        </div>
+        <div>
+          <label class={labelClasses} for="edit-smart-lock">ID Smart Door Lock</label>
+          <input id="edit-smart-lock" type="text" placeholder="Opsional — mis. TJK-BLE-A101" class={inputClasses} />
+        </div>
+        <div>
+          <label class={labelClasses} for="edit-kwh">ID Meter kWh</label>
+          <input id="edit-kwh" type="text" placeholder="Opsional — mis. KWH-A101" class={inputClasses} />
+        </div>
+        <div class="sm:col-span-2">
+          <label class={labelClasses} for="edit-room-desc">Deskripsi</label>
+          <textarea id="edit-room-desc" rows="2" class={inputClasses} placeholder="Gambaran singkat kamar…"></textarea>
+        </div>
+        <div class="sm:col-span-2">
+          <label class={labelClasses} for="edit-room-facilities">Fasilitas (pisahkan koma)</label>
+          <input id="edit-room-facilities" type="text" class={inputClasses} />
+        </div>
+
+        <div class="sm:col-span-2">
+          <span class={labelClasses}>Foto Kamar — hingga 5 foto (tampil di website publik)</span>
+          <div id="edit-gallery" class="mb-3 flex flex-wrap gap-2"></div>
+          <p id="edit-gallery-empty" class="mb-3 text-xs text-stone-400">Belum ada foto kamar.</p>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input id="edit-gallery-files" type="file" accept="image/*" multiple class="text-xs text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2 file:text-xs file:font-bold file:text-ink hover:file:bg-gold-light" />
+            <span class="text-xs font-bold uppercase tracking-wider text-stone-400">atau</span>
+            <input id="edit-image-url" type="url" placeholder="Tempel URL gambar (https://…)" class={inputClasses} />
+            <button type="button" id="edit-image-add-url" class="shrink-0 rounded-lg bg-cream px-3.5 py-2.5 text-xs font-bold text-ink transition hover:bg-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">+ Tambah URL</button>
+          </div>
+          <p class="mt-2 text-[11px] text-stone-400">Upload hingga 5 foto sudut kamar/kost. Foto pertama menjadi sampul di website publik; klik × pada foto untuk menghapusnya.</p>
+        </div>
+
+        <p id="edit-room-feedback" class="hidden rounded-lg p-3 text-sm sm:col-span-2"></p>
+
+        <div class="flex items-center justify-end gap-2.5 sm:col-span-2">
+          <button type="button" id="cancel-edit-modal" class="rounded-full border border-sand px-5 py-2.5 text-sm font-bold text-stone-600 transition hover:border-stone-400 hover:text-ink active:scale-[0.98]">Batal</button>
+          <button type="submit" id="edit-room-submit-btn" class="rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-ink transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</MainLayout>
+
+<script define:vars={{ roomsData: rooms }}>
+  const toast = window.__adminToast;
+  const processImage = window.__adminProcessImage;
+
+  const PILL_BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 shadow-sm';
+  const ROOM_PILL = {
+    AVAILABLE: { label: 'Tersedia', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
+    BOOKED: { label: 'Dipesan', cls: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
+    OCCUPIED: { label: 'Terisi', cls: 'bg-stone-100 text-stone-700 ring-stone-400/30' },
+    MAINTENANCE: { label: 'Perawatan', cls: 'bg-red-50 text-red-700 ring-red-600/25' },
+  };
+
+  function setPill(el, key, map) {
+    const meta = map[key];
+    if (!el || !meta) return;
+    el.className = `${PILL_BASE} ${meta.cls} absolute left-3 top-3`;
+    el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-current"></span>${meta.label}`;
+  }
+
+  // Pencarian + filter status (digabung)
+  let roomFilter = '';
+  function applyRoomFilter() {
+    const keyword = document.getElementById('room-search')?.value.toLowerCase().trim() || '';
+    let visible = 0;
+    let total = 0;
+    document.querySelectorAll('[data-room-card]').forEach((card) => {
+      total++;
+      const matchStatus = roomFilter === '' || card.dataset.status === roomFilter;
+      const matchKeyword = keyword === '' || (card.dataset.search || '').includes(keyword);
+      const match = matchStatus && matchKeyword;
+      card.classList.toggle('hidden', !match);
+      if (match) visible++;
+    });
+    document.getElementById('room-empty')?.classList.toggle('hidden', visible > 0);
+    const count = document.getElementById('room-count');
+    if (count) count.textContent = `Menampilkan ${visible} dari ${total} kamar`;
+  }
+  document.getElementById('room-search')?.addEventListener('input', applyRoomFilter);
+  document.querySelectorAll('[data-room-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      roomFilter = chip.dataset.roomFilter || '';
+      document.querySelectorAll('[data-room-filter]').forEach((c) => {
+        const active = c === chip;
+        c.classList.toggle('bg-ink', active);
+        c.classList.toggle('text-white', active);
+        c.classList.toggle('border-sand', !active);
+        c.classList.toggle('bg-white', !active);
+        c.classList.toggle('text-stone-700', !active);
+      });
+      applyRoomFilter();
+    });
+  });
+
+  // Ubah status cepat lewat select
+  document.querySelectorAll('.room-status-select').forEach((select) => {
+    select.addEventListener('change', async (e) => {
+      const el = e.currentTarget;
+      const roomId = el.dataset.roomId;
+      const prev = el.dataset.prev || 'AVAILABLE';
+      const next = el.value;
+      if (!roomId || next === prev) return;
+      el.disabled = true;
+      try {
+        const res = await fetch('/api/rooms/status', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ roomId, status: next }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal mengubah status kamar.');
+
+        setPill(document.querySelector(`[data-room-pill="${roomId}"]`), next, ROOM_PILL);
+        const card = el.closest('[data-room-card]');
+        if (card) card.dataset.status = next;
+        // Sinkronkan data di memori agar modal Edit tidak menampilkan status lama
+        const roomInData = roomsData.find((r) => r.id === roomId);
+        if (roomInData) roomInData.status = next;
+        el.dataset.prev = next;
+        applyRoomFilter();
+        toast(`Status Kamar ${card?.dataset.roomNumber ?? ''} diubah menjadi ${ROOM_PILL[next]?.label ?? next}.`);
+      } catch (err) {
+        el.value = prev;
+        toast(err?.message || 'Gagal mengubah status kamar.', false);
+      } finally {
+        el.disabled = false;
+      }
+    });
+  });
+
+  // Galeri foto untuk formulir tambah kamar (maksimal 5 foto)
+  const MAX_GALLERY = 5;
+  let addImagesData = [];
+  const addImagesInput = document.getElementById('add-room-images');
+  const addPreviewsEl = document.getElementById('add-room-previews');
+
+  function thumbEl(src, index, removeAttr) {
+    const wrap = document.createElement('div');
+    wrap.className = 'relative h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-sand bg-cream';
+    const im = document.createElement('img');
+    im.src = src;
+    im.alt = `Foto kamar ${index + 1}`;
+    im.className = 'h-full w-full object-cover';
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.textContent = '×';
+    rm.title = 'Hapus foto ini';
+    rm.setAttribute(removeAttr, String(index));
+    rm.className =
+      'absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/70 text-xs leading-none text-white transition hover:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70';
+    wrap.append(im, rm);
+    if (index === 0) {
+      const badge = document.createElement('span');
+      badge.textContent = 'Sampul';
+      badge.className =
+        'absolute bottom-1 left-1 rounded-full bg-ink/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white';
+      wrap.appendChild(badge);
+    }
+    return wrap;
+  }
+
+  function renderAddPreviews() {
+    if (!addPreviewsEl) return;
+    addPreviewsEl.innerHTML = '';
+    addImagesData.forEach((src, idx) => addPreviewsEl.appendChild(thumbEl(src, idx, 'data-add-remove-index')));
+  }
+  addPreviewsEl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-add-remove-index]');
+    if (!btn) return;
+    addImagesData.splice(Number(btn.dataset.addRemoveIndex), 1);
+    renderAddPreviews();
+  });
+
+  addImagesInput?.addEventListener('change', async () => {
+    const files = [...(addImagesInput.files ?? [])];
+    if (files.length === 0) return;
+    const room = MAX_GALLERY - addImagesData.length;
+    if (room <= 0) {
+      toast('Maksimal 5 foto per kamar.', false);
+      addImagesInput.value = '';
+      return;
+    }
+    const picked = files.slice(0, room);
+    if (files.length > room) toast(`Maksimal 5 foto per kamar — hanya ${room} foto yang ditambahkan.`, false);
+    for (const file of picked) {
+      try {
+        addImagesData.push(await processImage(file));
+      } catch (err) {
+        toast(err?.message || 'Foto tidak valid.', false);
+      }
+    }
+    renderAddPreviews();
+    addImagesInput.value = '';
+  });
+
+  const addRoomForm = document.getElementById('add-room-form');
+  const addRoomFeedback = document.getElementById('add-room-feedback');
+  const addRoomBtn = document.getElementById('add-room-submit-btn');
+  addRoomForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (addRoomFeedback) addRoomFeedback.classList.add('hidden');
+    addRoomBtn.disabled = true;
+    addRoomBtn.textContent = 'Menyimpan…';
+
+    const payload = Object.fromEntries(new FormData(addRoomForm).entries());
+    payload.imageUrl = addImagesData[0] ?? null;
+    payload.images = addImagesData;
+    try {
+      const res = await fetch('/api/rooms/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('Gagal menambah kamar. Pastikan nomor kamar unik dan semua field terisi benar.');
+
+      sessionStorage.setItem('admin-toast', 'Kamar baru berhasil ditambahkan dan tampil di website publik.');
+      window.location.reload();
+    } catch (err) {
+      if (addRoomFeedback) {
+        addRoomFeedback.className = 'rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700';
+        addRoomFeedback.textContent = err?.message || 'Gagal menambah kamar.';
+        addRoomFeedback.classList.remove('hidden');
+      }
+      addRoomBtn.disabled = false;
+      addRoomBtn.textContent = '+ Simpan Kamar';
+    }
+  });
+
+  // Modal ubah kamar
+  const editModal = document.getElementById('room-edit-modal');
+  const editForm = document.getElementById('edit-room-form');
+  const editFeedback = document.getElementById('edit-room-feedback');
+  const editSubmitBtn = document.getElementById('edit-room-submit-btn');
+  const editGalleryEl = document.getElementById('edit-gallery');
+  const editGalleryEmpty = document.getElementById('edit-gallery-empty');
+  const editFileInput = document.getElementById('edit-gallery-files');
+  const editUrlInput = document.getElementById('edit-image-url');
+  let editGallery = [];
+  let editOriginalYearly = null;
+
+  function renderEditGallery() {
+    if (!editGalleryEl) return;
+    editGalleryEl.innerHTML = '';
+    editGallery.forEach((src, idx) => editGalleryEl.appendChild(thumbEl(src, idx, 'data-edit-remove-index')));
+    editGalleryEmpty?.classList.toggle('hidden', editGallery.length > 0);
+  }
+  editGalleryEl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-remove-index]');
+    if (!btn) return;
+    editGallery.splice(Number(btn.dataset.editRemoveIndex), 1);
+    renderEditGallery();
+  });
+
+  const val = (id) => document.getElementById(id);
+  const setVal = (id, v) => {
+    document.getElementById(id).value = String(v ?? '');
+  };
+
+  function closeEditModal() {
+    editModal?.classList.add('hidden');
+    editModal?.classList.remove('flex');
+    document.body.style.overflow = '';
+  }
+
+  function openEditModal(roomId) {
+    const room = roomsData.find((r) => r.id === roomId);
+    if (!room) return;
+    setVal('edit-room-id', room.id);
+    setVal('edit-room-number', room.roomNumber);
+    setVal('edit-room-floor', room.floor);
+    setVal('edit-room-type', room.type);
+    setVal('edit-room-status', room.status);
+    setVal('edit-room-size', room.sizeSqm);
+    setVal('edit-room-price', room.priceMonthly);
+    setVal('edit-room-yearly', room.priceYearly ?? '');
+    editOriginalYearly = room.priceYearly ?? null;
+    setVal('edit-smart-lock', room.smartLockId ?? '');
+    setVal('edit-kwh', room.kwhMeterId ?? '');
+    setVal('edit-room-desc', room.description ?? '');
+    setVal('edit-room-facilities', (room.facilities || []).join(', '));
+    document.getElementById('edit-modal-title').textContent = `Ubah Kamar ${room.roomNumber}`;
+
+    editGallery =
+      Array.isArray(room.images) && room.images.length > 0 ? [...room.images] : room.imageUrl ? [room.imageUrl] : [];
+    editFileInput.value = '';
+    editUrlInput.value = '';
+    renderEditGallery();
+    editFeedback?.classList.add('hidden');
+    editModal?.classList.remove('hidden');
+    editModal?.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+  }
+
+  document.querySelectorAll('.room-edit-btn').forEach((btn) => {
+    btn.addEventListener('click', () => openEditModal(btn.dataset.roomEdit || ''));
+  });
+  document.getElementById('close-edit-modal')?.addEventListener('click', closeEditModal);
+  document.getElementById('cancel-edit-modal')?.addEventListener('click', closeEditModal);
+  editModal?.addEventListener('click', (e) => {
+    if (e.target === editModal) closeEditModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && editModal && !editModal.classList.contains('hidden')) closeEditModal();
+  });
+
+  editFileInput?.addEventListener('change', async () => {
+    const files = [...(editFileInput.files ?? [])];
+    if (files.length === 0) return;
+    const room = MAX_GALLERY - editGallery.length;
+    if (room <= 0) {
+      toast('Maksimal 5 foto per kamar. Hapus foto lama terlebih dahulu.', false);
+      editFileInput.value = '';
+      return;
+    }
+    const picked = files.slice(0, room);
+    if (files.length > room) toast(`Maksimal 5 foto per kamar — hanya ${room} foto yang ditambahkan.`, false);
+    for (const file of picked) {
+      try {
+        editGallery.push(await processImage(file));
+      } catch (err) {
+        toast(err?.message || 'Foto tidak valid.', false);
+      }
+    }
+    renderEditGallery();
+    editFileInput.value = '';
+  });
+
+  document.getElementById('edit-image-add-url')?.addEventListener('click', () => {
+    const url = editUrlInput.value.trim();
+    if (!url) return;
+    if (editGallery.length >= MAX_GALLERY) {
+      toast('Maksimal 5 foto per kamar. Hapus foto lama terlebih dahulu.', false);
+      return;
+    }
+    if (!/^https?:\/\//i.test(url)) {
+      toast('URL gambar tidak valid. Gunakan URL http/https.', false);
+      return;
+    }
+    editGallery.push(url);
+    editUrlInput.value = '';
+    renderEditGallery();
+  });
+
+  editForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    editFeedback?.classList.add('hidden');
+    editSubmitBtn.disabled = true;
+    editSubmitBtn.textContent = 'Menyimpan…';
+
+    const roomNumber = val('edit-room-number').value;
+    const payload = {
+      roomId: val('edit-room-id').value,
+      roomNumber,
+      floor: Number(val('edit-room-floor').value),
+      type: val('edit-room-type').value,
+      status: val('edit-room-status').value,
+      sizeSqm: Number(val('edit-room-size').value),
+      priceMonthly: Number(val('edit-room-price').value),
+      description: val('edit-room-desc').value,
+      facilities: val('edit-room-facilities').value,
+      smartLockId: val('edit-smart-lock').value.trim() || null,
+      kwhMeterId: val('edit-kwh').value.trim() || null,
+    };
+    const yearly = val('edit-room-yearly').value;
+    // Hanya kirim tahunan bila diubah admin; bila tidak, API menghitung ulang 11 × bulanan
+    if (yearly && Number(yearly) !== editOriginalYearly) payload.priceYearly = Number(yearly);
+
+    payload.images = editGallery;
+    payload.imageUrl = editGallery[0] ?? null;
+
+    try {
+      const res = await fetch('/api/rooms/update', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Gagal memperbarui kamar. Pastikan nomor kamar unik.');
+
+      sessionStorage.setItem('admin-toast', `Kamar ${roomNumber} diperbarui dan tampil di website publik.`);
+      window.location.reload();
+    } catch (err) {
+      if (editFeedback) {
+        editFeedback.className = 'hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2';
+        editFeedback.textContent = err?.message || 'Gagal memperbarui kamar.';
+        editFeedback.classList.remove('hidden');
+      }
+      editSubmitBtn.disabled = false;
+      editSubmitBtn.textContent = 'Simpan Perubahan';
+    }
+  });
+</script>

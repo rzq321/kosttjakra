@@ -1,0 +1,34 @@
+{
+  "name": "tjakra-mulawarman",
+  "type": "module",
+  "version": "2.0.0",
+  "description": "Platform Booking & Manajemen Kost Eksklusif Tjakra Mulawarman Semarang",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "node ./dist/server/entry.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@astrojs/node": "^8.3.4",
+    "@astrojs/tailwind": "^5.1.2",
+    "@prisma/client": "^5.22.0",
+    "astro": "^4.16.18",
+    "bcryptjs": "^2.4.3",
+    "tailwindcss": "^3.4.15"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.1",
+    "prisma": "^5.22.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
