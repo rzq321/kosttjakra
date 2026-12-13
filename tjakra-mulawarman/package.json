@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "start": "node ./dist/server/entry.mjs",
     "build": "astro build",
-    "postbuild": "node -e \"const fs=require('fs');const p='.vercel/output/functions/_render.func/.vc-config.json';if(fs.existsSync(p)){const c=JSON.parse(fs.readFileSync(p,'utf8'));c.runtime='nodejs20.x';fs.writeFileSync(p,JSON.stringify(c,null,2));}\"",
+    "postbuild": "node -e \"const fs=require('fs');const p='.vercel/output/functions/_render.func/.vc-config.json';if(fs.existsSync(p)){const c=JSON.parse(fs.readFileSync(p,'utf8'));c.runtime='nodejs26.x';fs.writeFileSync(p,JSON.stringify(c,null,2));}\"",
     "preview": "astro preview",
     "astro": "astro",
     "postinstall": "prisma generate",
@@ -18,7 +18,7 @@
     "db:studio": "prisma studio"
   },
   "engines": {
-    "node": "20.x"
+    "node": "26.x"
   },
   "dependencies": {
     "@astrojs/node": "^8.3.4",
