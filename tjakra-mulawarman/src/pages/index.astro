@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar.astro';
 import LocationMap from '../components/LocationMap.astro';
 import Footer from '../components/Footer.astro';
 import { prisma } from '../lib/prisma';
+import { CLUSTERS, clusterOfRoom } from '../lib/clusters';
 
 export const prerender = false;
 
@@ -97,6 +98,11 @@ const typeSummary = (type: string) => {
     desc: list.find((r) => r.description)?.description ?? null,
     image: coverRoom ? (coverRoom.images?.[0] ?? coverRoom.imageUrl ?? null) : null,
   };
+};
+
+const typeClusters = (type: string) => {
+  const set = new Set(rooms.filter((r) => r.type === type).map((r) => clusterOfRoom(r)));
+  return [...set];
 };
 
 const STATUS_STYLES: Record<string, { label: string; classes: string }> = {
@@ -310,6 +316,9 @@ const ADVANTAGES = [
                   <p class="mt-1 text-sm font-medium text-stone-500">
                     Jl. Mulawarman Raya, Tembalang · {meta?.audience}
                   </p>
+                  <p class="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+                    Kawasan: {typeClusters(type).join(' · ')}
+                  </p>
                   <p class="mt-3 max-w-lg text-sm leading-relaxed text-stone-600">
                     {s.desc ?? meta?.fallbackDesc}
                   </p>
@@ -379,6 +388,15 @@ const ADVANTAGES = [
               {type}
             </button>
           ))}
+          {CLUSTERS.map((cluster) => (
+            <button
+              type="button"
+              data-filter={cluster.name}
+              class="filter-chip rounded-full border border-sand bg-white px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+            >
+              {cluster.name}
+            </button>
+          ))}
         </div>
       )}
 
@@ -400,6 +418,7 @@ const ADVANTAGES = [
                 data-reveal
                 data-room-type={room.type}
                 data-room-status={room.status}
+                data-room-cluster={clusterOfRoom(room)}
                 class="group flex flex-col overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-lux"
               >
                 <div class="relative overflow-hidden">
@@ -430,6 +449,9 @@ const ADVANTAGES = [
                   <h3 class="mt-1.5 font-display text-2xl font-medium tracking-tight text-ink">
                     Kamar {room.roomNumber}
                   </h3>
+                  <span class="mt-1.5 inline-flex items-center rounded-full bg-cream px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-700">
+                    {clusterOfRoom(room)}
+                  </span>
                   <p class="mt-3 flex items-baseline gap-1.5">
                     <span class="font-display text-[26px] font-semibold leading-none text-ink">
                       {formatIDR(room.priceMonthly)}
@@ -707,7 +729,8 @@ const ADVANTAGES = [
         const matches =
           value === '' ||
           el.getAttribute('data-room-type') === value ||
-          el.getAttribute('data-room-status') === value;
+          el.getAttribute('data-room-status') === value ||
+          el.getAttribute('data-room-cluster') === value;
         el.classList.toggle('hidden', !matches);
         if (matches) visible++;
       });
