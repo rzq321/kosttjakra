@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { prisma } from '../../../lib/prisma';
 import { getAdminSession } from '../../../lib/auth';
+import { syncRoomToKostRoom } from '../../../lib/roomSync';
 
 export const PATCH: APIRoute = async ({ request, cookies }) => {
   const session = getAdminSession(cookies);
@@ -15,9 +16,12 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
       return new Response(JSON.stringify({ error: 'roomId dan status yang valid wajib diisi' }), { status: 400 });
     }
 
-    await prisma.room.update({
-      where: { id: String(roomId) },
-      data: { status },
+    await prisma.$transaction(async (tx) => {
+      const room = await tx.room.update({
+        where: { id: String(roomId) },
+        data: { status },
+      });
+      await syncRoomToKostRoom(tx as any, room.roomNumber, room);
     });
 
     return new Response(JSON.stringify({ success: true }), { status: 200 });

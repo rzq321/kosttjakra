@@ -32,7 +32,7 @@ const errorParam = Astro.url.searchParams.get('error');
         )}
 
         <div>
-          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600" for="login-email">
+          <label class="form-label" for="login-email">
             Email Pengelola
           </label>
           <input
@@ -46,7 +46,7 @@ const errorParam = Astro.url.searchParams.get('error');
         </div>
 
         <div>
-          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600" for="login-password">
+          <label class="form-label" for="login-password">
             Kata Sandi
           </label>
           <input
@@ -61,7 +61,7 @@ const errorParam = Astro.url.searchParams.get('error');
 
         <button
           type="submit"
-          class="w-full rounded-full bg-ink py-3 text-sm font-bold tracking-wide text-white shadow-card transition hover:bg-pine-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2"
+          class="btn btn-dark btn-lg w-full"
         >
           Masuk ke Sistem Manajemen
         </button>

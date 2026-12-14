@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { prisma } from '../../../lib/prisma';
 import { getAdminSession } from '../../../lib/auth';
+import { syncRoomToKostRoom } from '../../../lib/roomSync';
 
 export const PATCH: APIRoute = async ({ request, cookies }) => {
   const session = getAdminSession(cookies);
@@ -20,6 +21,8 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
     }
 
     await prisma.$transaction(async (tx) => {
+      const room = await tx.room.findUnique({ where: { id: booking.roomId } });
+      const roomStatus: Record<string, string> = { CONFIRM: 'BOOKED', CHECK_IN: 'OCCUPIED', CANCEL: 'AVAILABLE' };
       if (action === 'CONFIRM') {
         await tx.booking.update({
           where: { id: bookingId },
@@ -47,6 +50,9 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
           where: { id: booking.roomId },
           data: { status: 'AVAILABLE' },
         });
+      }
+      if (room && roomStatus[String(action)]) {
+        await syncRoomToKostRoom(tx as any, room.roomNumber, { ...room, status: roomStatus[String(action)] });
       }
     });
 

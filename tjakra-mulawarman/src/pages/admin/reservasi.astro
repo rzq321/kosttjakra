@@ -73,7 +73,7 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
     <section>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.3em] text-gold-dark">
+          <p class="flex items-center gap-3 eyebrow text-gold-dark">
             <span class="h-px w-8 bg-gold" /> Reservasi
           </p>
           <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Daftar reservasi &amp; penghuni</h2>
@@ -96,7 +96,7 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
           <button
             type="button"
             id="export-csv-btn"
-            class="rounded-full border border-sand bg-white px-5 py-2.5 text-xs font-bold tracking-wide text-stone-700 shadow-sm transition hover:border-gold-dark hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            class="btn btn-outline btn-sm"
           >
             Export CSV
           </button>
@@ -176,19 +176,19 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
                             href={waReminderLink(b)}
                             target="_blank"
                             rel="noopener"
-                            class="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+                            class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700"
                           >
                             Pengingat WA
                           </a>
                         )}
                         {b.status === 'PENDING' && (
-                          <button data-id={b.id} data-action="CONFIRM" class="admin-action-btn ml-2 rounded-full bg-gold px-4 py-2 text-xs font-bold text-ink transition hover:bg-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60">Approve DP</button>
+                          <button data-id={b.id} data-action="CONFIRM" class="admin-action-btn btn btn-gold btn-sm ml-2">Approve DP</button>
                         )}
                         {b.status === 'CONFIRMED' && (
-                          <button data-id={b.id} data-action="CHECK_IN" class="admin-action-btn ml-2 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition hover:bg-pine-800 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60">Check-In</button>
+                          <button data-id={b.id} data-action="CHECK_IN" class="admin-action-btn btn btn-dark btn-sm ml-2">Check-In</button>
                         )}
                         {(b.status === 'PENDING' || b.status === 'CONFIRMED') && (
-                          <button data-id={b.id} data-action="CANCEL" class="admin-action-btn ml-2 rounded-full border border-sand px-4 py-2 text-xs font-bold text-stone-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:opacity-60">Batalkan</button>
+                          <button data-id={b.id} data-action="CANCEL" class="admin-action-btn btn btn-outline btn-sm ml-2">Batalkan</button>
                         )}
                         {b.status === 'CHECKED_IN' && <span class="ml-2 text-xs font-semibold text-emerald-700">Sudah check-in ✓</span>}
                         {b.status === 'CANCELLED' && <span class="text-xs text-stone-400">—</span>}
@@ -257,19 +257,19 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
   }
 
   function actionsHtml(id: string, status: string, row: HTMLElement | null = null): string {
-    const btnBase = 'admin-action-btn disabled:opacity-60';
+    const btnBase = 'admin-action-btn';
     let html = '';
     if (status !== 'CANCELLED') {
-      html += `<a href="${reminderLinkFromRow(row, status)}" target="_blank" rel="noopener" class="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60">Pengingat WA</a>`;
+      html += `<a href="${reminderLinkFromRow(row, status)}" target="_blank" rel="noopener" class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700">Pengingat WA</a>`;
     }
     if (status === 'PENDING') {
-      html += `<button data-id="${id}" data-action="CONFIRM" class="${btnBase} ml-2 rounded-full bg-gold px-4 py-2 text-xs font-bold text-ink transition hover:bg-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Approve DP</button>`;
+      html += `<button data-id="${id}" data-action="CONFIRM" class="${btnBase} btn btn-gold btn-sm ml-2">Approve DP</button>`;
     }
     if (status === 'CONFIRMED') {
-      html += `<button data-id="${id}" data-action="CHECK_IN" class="${btnBase} ml-2 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition hover:bg-pine-800 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Check-In</button>`;
+      html += `<button data-id="${id}" data-action="CHECK_IN" class="${btnBase} btn btn-dark btn-sm ml-2">Check-In</button>`;
     }
     if (status === 'PENDING' || status === 'CONFIRMED') {
-      html += `<button data-id="${id}" data-action="CANCEL" class="${btnBase} ml-2 rounded-full border border-sand px-4 py-2 text-xs font-bold text-stone-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50">Batalkan</button>`;
+      html += `<button data-id="${id}" data-action="CANCEL" class="${btnBase} btn btn-outline btn-sm ml-2">Batalkan</button>`;
     }
     if (status === 'CHECKED_IN') html += '<span class="ml-2 text-xs font-semibold text-emerald-700">Sudah check-in ✓</span>';
     if (status === 'CANCELLED') html += '<span class="text-xs text-stone-400">—</span>';

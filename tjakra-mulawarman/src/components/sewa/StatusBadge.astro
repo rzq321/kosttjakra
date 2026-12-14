@@ -1,0 +1,20 @@
+---
+interface Props {
+  status: string;
+}
+
+const { status } = Astro.props;
+
+const MAP: Record<string, { label: string; classes: string }> = {
+  AVAILABLE: { label: 'Tersedia', classes: 'bg-emerald-600 text-white' },
+  BOOKED: { label: 'Terbooking', classes: 'bg-gold text-ink' },
+  OCCUPIED: { label: 'Penuh', classes: 'bg-red-700 text-white' },
+  MAINTENANCE: { label: 'Perawatan', classes: 'bg-ink text-white' },
+};
+
+const item = MAP[status] ?? MAP.AVAILABLE;
+---
+
+<span class:list={['inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide', item.classes]}>
+  {item.label}
+</span>

@@ -10,8 +10,10 @@
     "preview": "npm --prefix tjakra-mulawarman run preview",
     "db:generate": "npm --prefix tjakra-mulawarman run db:generate",
     "db:migrate": "npm --prefix tjakra-mulawarman run db:migrate",
+    "db:deploy": "npm --prefix tjakra-mulawarman run db:deploy",
     "db:push": "npm --prefix tjakra-mulawarman run db:push",
     "db:seed": "npm --prefix tjakra-mulawarman run db:seed",
+    "db:sync-rooms": "npm --prefix tjakra-mulawarman run db:sync-rooms",
     "db:studio": "npm --prefix tjakra-mulawarman run db:studio"
   }
 }

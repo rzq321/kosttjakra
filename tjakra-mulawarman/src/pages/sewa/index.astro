@@ -1,0 +1,141 @@
+---
+import MarketplaceLayout from '../../layouts/MarketplaceLayout.astro';
+import PropertyCard from '../../components/sewa/PropertyCard.astro';
+import { prisma } from '../../lib/prisma';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const params = Astro.url.searchParams;
+const q = (params.get('q') || '').trim();
+const kategori = params.get('kategori') || '';
+const maksHargaRaw = Number(params.get('maksHarga') || '');
+const maksJarakRaw = Number(params.get('maksJarak') || '');
+const fasilitas = params.get('fasilitas') || '';
+
+const FACILITIES = ['AC', 'Water Heater', 'KM Dalam', 'WiFi', 'Smart Lock', 'Parkir', 'Full Furnish', 'Dapur Bersama'];
+
+type Properties = Awaited<ReturnType<typeof prisma.kostProperty.findMany<{ include: { rooms: true } }>>>;
+let properties: Properties = [];
+let dbError: string | null = null;
+
+try {
+  const where: any = { isPublished: true, isVerified: true, sourceType: 'INTERNAL_TJAKRA' };
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: 'insensitive' } },
+      { address: { contains: q, mode: 'insensitive' } },
+      { district: { contains: q, mode: 'insensitive' } },
+    ];
+  }
+  if (['PUTRA', 'PUTRI', 'CAMPUR'].includes(kategori)) where.kostCategory = kategori;
+  if (Number.isFinite(maksHargaRaw) && maksHargaRaw > 0) where.rooms = { some: { priceMonthly: { lte: maksHargaRaw } } };
+  if (Number.isFinite(maksJarakRaw) && maksJarakRaw > 0) where.distanceToCampusKm = { lte: maksJarakRaw };
+  if (fasilitas) where.generalFacilities = { has: fasilitas };
+
+  properties = await prisma.kostProperty.findMany({
+    where,
+    include: { rooms: { orderBy: { priceMonthly: 'asc' } } },
+    orderBy: [{ sourceType: 'asc' }, { distanceToCampusKm: 'asc' }],
+  });
+} catch (err: any) {
+  console.error('[Prisma Error on /sewa]:', err?.message || err);
+  dbError = 'Gagal memuat data kos dari database. Periksa koneksi database Anda (detail error di log terminal server).';
+}
+
+const totalAvailable = properties.reduce((sum, p) => sum + p.rooms.filter((r) => r.availabilityStatus === 'AVAILABLE').length, 0);
+const inputCls =
+  'w-full rounded-xl border border-sand bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
+const labelCls = 'form-label';
+---
+
+<MarketplaceLayout
+  title="Cari & Sewa Kos Dekat UNDIP Tembalang — The Tjakra Mulawarman"
+  description="Direktori kos mahasiswa dan karyawan di sekitar UNDIP Tembalang: The Tjakra Mulawarman dengan status ketersediaan real-time."
+>
+  <section class="bg-pine text-white">
+    <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <p class="eyebrow text-gold-light">Marketplace Kos · Tembalang, Semarang</p>
+      <h1 class="mt-3 max-w-2xl font-display text-3xl font-semibold leading-tight sm:text-5xl">
+        Temukan Kos Nyaman, Selangkah ke UNDIP
+      </h1>
+      <p class="mt-3 max-w-xl text-sm text-stone-300 sm:text-base">
+        Kamar satuan bulanan & tahunan dari The Tjakra Mulawarman — dengan status
+        ketersediaan yang diperbarui real-time.
+      </p>
+      <p class="mt-5 text-[13px] font-semibold text-gold-light">
+        {properties.length} properti terverifikasi · {totalAvailable} kamar tersedia saat ini
+      </p>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <form method="get" action="/sewa" class="rounded-3xl border border-sand bg-white p-4 shadow-card sm:p-5">
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="sm:col-span-2">
+          <label for="f-q" class={labelCls}>Pencarian</label>
+          <input id="f-q" name="q" type="search" value={q} placeholder="Nama kos, jalan, atau area…" class={inputCls} />
+        </div>
+        <div>
+          <label for="f-kategori" class={labelCls}>Tipe Kos</label>
+          <select id="f-kategori" name="kategori" class={inputCls}>
+            <option value="">Semua Tipe</option>
+            <option value="PUTRA" selected={kategori === 'PUTRA'}>Putra</option>
+            <option value="PUTRI" selected={kategori === 'PUTRI'}>Putri</option>
+            <option value="CAMPUR" selected={kategori === 'CAMPUR'}>Campur</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-harga" class={labelCls}>Harga Maks. / Bulan (Rp)</label>
+          <input id="f-harga" name="maksHarga" type="number" min="0" step="50000" value={params.get('maksHarga') || ''} placeholder="cth. 1500000" class={inputCls} />
+        </div>
+        <div>
+          <label for="f-jarak" class={labelCls}>Jarak Maks. ke UNDIP (km)</label>
+          <input id="f-jarak" name="maksJarak" type="number" min="0" step="0.1" value={params.get('maksJarak') || ''} placeholder="cth. 1.5" class={inputCls} />
+        </div>
+        <div>
+          <label for="f-fasilitas" class={labelCls}>Fasilitas</label>
+          <select id="f-fasilitas" name="fasilitas" class={inputCls}>
+            <option value="">Semua Fasilitas</option>
+            {FACILITIES.map((f) => <option value={f} selected={fasilitas === f}>{f}</option>)}
+          </select>
+        </div>
+        <div class="flex items-end gap-2">
+          <button type="submit" class="btn btn-dark flex-1">
+            Terapkan Filter
+          </button>
+          <a href="/sewa" class="btn btn-outline">
+            Reset
+          </a>
+        </div>
+      </div>
+    </form>
+
+    {
+      dbError ? (
+        <div class="mt-8 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-800">⚠️ {dbError}</div>
+      ) : properties.length === 0 ? (
+        <div class="mt-8 rounded-3xl border border-sand bg-white p-10 text-center shadow-card">
+          <p class="font-display text-xl text-ink">Tidak ada kos yang cocok dengan filter.</p>
+          <p class="mx-auto mt-2 max-w-md text-sm text-stone-500">
+            Coba longgarkan rentang harga/jarak, atau <a href="/sewa" class="font-semibold text-gold-dark underline">reset filter</a> untuk
+            melihat semua properti terverifikasi.
+          </p>
+        </div>
+      ) : (
+        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {properties.map((p) => (
+            <PropertyCard
+              property={{
+                ...p,
+                distanceToCampusKm: p.distanceToCampusKm != null ? Number(p.distanceToCampusKm) : null,
+                rooms: p.rooms.map((r) => ({ priceMonthly: r.priceMonthly, availabilityStatus: r.availabilityStatus, images: r.images })),
+              }}
+            />
+          ))}
+        </div>
+      )
+    }
+
+  </section>
+</MarketplaceLayout>

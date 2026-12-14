@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { prisma } from '../../../lib/prisma';
+import { syncRoomToKostRoom } from '../../../lib/roomSync';
 
 export const POST: APIRoute = async ({ request }) => {
   try {
@@ -32,7 +33,13 @@ export const POST: APIRoute = async ({ request }) => {
 
       const months = Number(durationMonths);
       const totalAmount = months === 12 ? room.priceYearly : room.priceMonthly * months;
-      const bookingCode = `TJK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      let bookingCode = '';
+      for (let attempt = 0; attempt < 20; attempt++) {
+        bookingCode = `TJK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const existing = await tx.booking.findUnique({ where: { bookingCode } });
+        if (!existing) break;
+      }
 
       const booking = await tx.booking.create({
         data: {
@@ -55,6 +62,7 @@ export const POST: APIRoute = async ({ request }) => {
         where: { id: roomId },
         data: { status: 'BOOKED' },
       });
+      await syncRoomToKostRoom(tx as any, room.roomNumber, { ...room, status: 'BOOKED' });
 
       return booking;
     });

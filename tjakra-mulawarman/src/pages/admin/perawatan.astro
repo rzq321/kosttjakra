@@ -42,7 +42,7 @@ const PILL_BASE =
     <section>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.3em] text-gold-dark">
+          <p class="flex items-center gap-3 eyebrow text-gold-dark">
             <span class="h-px w-8 bg-gold" /> Perawatan
           </p>
           <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Tiket perawatan kamar</h2>
@@ -75,7 +75,7 @@ const PILL_BASE =
                   type="button"
                   data-ticket-id={t.id}
                   data-resolved={String(t.isResolved)}
-                  class="ticket-toggle-btn rounded-full border border-sand px-4 py-2 text-xs font-bold text-stone-600 transition hover:border-gold-dark hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60"
+                  class="ticket-toggle-btn btn btn-outline btn-sm"
                 >
                   {t.isResolved ? 'Tandai Belum Selesai' : 'Tandai Selesai'}
                 </button>

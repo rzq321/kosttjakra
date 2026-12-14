@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { prisma } from '../../../lib/prisma';
 import { getAdminSession } from '../../../lib/auth';
+import { syncRoomToKostRoom } from '../../../lib/roomSync';
 
 const MAX_IMAGE_LENGTH = 2_500_000;
 const MAX_IMAGES = 5;
@@ -61,22 +62,26 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const coverImage = sanitizeImageUrl(body.imageUrl) ?? sanitizedImages[0] ?? null;
     const galleryImages = sanitizedImages.length > 0 ? sanitizedImages : coverImage ? [coverImage] : [];
 
-    const room = await prisma.room.create({
-      data: {
-        roomNumber: String(body.roomNumber).trim(),
-        floor: Number(body.floor),
-        type: String(body.type).trim(),
-        sizeSqm: Number(body.sizeSqm),
-        priceMonthly,
-        priceYearly: body.priceYearly ? Number(body.priceYearly) : priceMonthly * 11,
-        description: body.description ? String(body.description) : null,
-        imageUrl: coverImage,
-        images: galleryImages,
-        facilities,
-        smartLockId: String(body.smartLockId || '').trim() || null,
-        kwhMeterId: String(body.kwhMeterId || '').trim() || null,
-        status: 'AVAILABLE',
-      },
+    const room = await prisma.$transaction(async (tx) => {
+      const created = await tx.room.create({
+        data: {
+          roomNumber: String(body.roomNumber).trim(),
+          floor: Number(body.floor),
+          type: String(body.type).trim(),
+          sizeSqm: Number(body.sizeSqm),
+          priceMonthly,
+          priceYearly: body.priceYearly ? Number(body.priceYearly) : priceMonthly * 11,
+          description: body.description ? String(body.description) : null,
+          imageUrl: coverImage,
+          images: galleryImages,
+          facilities,
+          smartLockId: String(body.smartLockId || '').trim() || null,
+          kwhMeterId: String(body.kwhMeterId || '').trim() || null,
+          status: 'AVAILABLE',
+        },
+      });
+      await syncRoomToKostRoom(tx as any, created.roomNumber, created);
+      return created;
     });
 
     return new Response(JSON.stringify({ success: true, room }), { status: 201 });

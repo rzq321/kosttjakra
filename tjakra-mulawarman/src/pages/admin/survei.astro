@@ -48,7 +48,7 @@ const PILL_BASE =
     <section>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.3em] text-gold-dark">
+          <p class="flex items-center gap-3 eyebrow text-gold-dark">
             <span class="h-px w-8 bg-gold" /> Jadwal Survei
           </p>
           <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Permintaan survei lokasi</h2>
@@ -100,7 +100,7 @@ const PILL_BASE =
                   href={waLink(v.phone)}
                   target="_blank"
                   rel="noopener"
-                  class="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+                  class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700"
                 >
                   Chat WhatsApp
                 </a>
@@ -108,7 +108,7 @@ const PILL_BASE =
                   type="button"
                   data-visit-id={v.id}
                   data-contacted={String(v.isContacted)}
-                  class="visit-toggle-btn rounded-full border border-sand px-4 py-2 text-xs font-bold text-stone-600 transition hover:border-gold-dark hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-60"
+                  class="visit-toggle-btn btn btn-outline btn-sm"
                 >
                   {v.isContacted ? 'Tandai Belum Dihubungi' : 'Tandai Sudah Dihubungi'}
                 </button>

@@ -4,7 +4,6 @@ import Navbar from '../components/Navbar.astro';
 import LocationMap from '../components/LocationMap.astro';
 import Footer from '../components/Footer.astro';
 import { prisma } from '../lib/prisma';
-import { CLUSTERS, clusterOfRoom } from '../lib/clusters';
 
 export const prerender = false;
 
@@ -108,11 +107,6 @@ const typeSummary = (type: string) => {
   };
 };
 
-const typeClusters = (type: string) => {
-  const set = new Set(rooms.filter((r) => r.type === type).map((r) => clusterOfRoom(r)));
-  return [...set];
-};
-
 const STATUS_STYLES: Record<string, { label: string; classes: string }> = {
   AVAILABLE: { label: 'Tersedia', classes: 'bg-emerald-600 text-white' },
   BOOKED: { label: 'Dipesan · Verifikasi', classes: 'bg-gold text-ink' },
@@ -194,10 +188,6 @@ const ADVANTAGES = [
 
     <div class="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-end px-4 pb-14 pt-36 sm:px-6 lg:px-8">
       <div class="max-w-3xl" data-reveal>
-        <p class="mb-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.34em] text-gold-light">
-          
-          Rumah Kost Eksklusif · Kota Semarang
-        </p>
         <h1 class="font-display text-4xl font-medium leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
           Rumah kost eksklusif di jantung <em class="italic text-gold-light">Tembalang</em>, Semarang.
         </h1>
@@ -209,14 +199,14 @@ const ADVANTAGES = [
         <div class="mt-9 flex flex-wrap items-center gap-4">
           <a
             href="#kamar"
-            class="rounded-full bg-gold px-6 py-3 text-sm font-bold tracking-wide text-ink shadow-lux transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:px-8 sm:py-3.5"
+            class="btn btn-gold btn-lg"
           >
             Jelajahi Kamar
             {availableCount > 0 && <span class="font-semibold text-ink/70">· {availableCount} tersedia</span>}
           </a>
           <a
             href="#lokasi"
-            class="rounded-full border border-white/40 px-6 py-3 text-sm font-bold tracking-wide text-white backdrop-blur-sm transition hover:border-white hover:bg-white/10 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 sm:px-8 sm:py-3.5"
+            class="btn btn-outline-light btn-lg backdrop-blur-sm"
           >
             Cek Lokasi &amp; Akses
           </a>
@@ -240,7 +230,7 @@ const ADVANTAGES = [
             Interior
           </button>
         </div>
-        <p class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-white/55">
+        <p class="flex items-center gap-2 eyebrow text-white/55">
           Scroll
           
         </p>
@@ -272,7 +262,7 @@ const ADVANTAGES = [
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="mb-14 flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
         <div class="max-w-2xl">
-          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.34em] text-gold-dark">
+          <p class="flex items-center gap-3 eyebrow text-gold-dark">
              Tipe Kamar Kost
           </p>
           <h2 class="mt-4 font-display text-4xl font-medium leading-tight tracking-tight sm:text-5xl">
@@ -324,9 +314,6 @@ const ADVANTAGES = [
                   <p class="mt-1 text-sm font-medium text-stone-500">
                     Jl. Mulawarman Raya, Tembalang · {meta?.audience}
                   </p>
-                  <p class="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-                    Kawasan: {typeClusters(type).join(' · ')}
-                  </p>
                   <p class="mt-3 max-w-lg text-sm leading-relaxed text-stone-600">
                     {s.desc ?? meta?.fallbackDesc}
                   </p>
@@ -358,7 +345,7 @@ const ADVANTAGES = [
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
         <div>
-          <p class="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.34em] text-gold-dark">
+          <p class="flex items-center gap-3 eyebrow text-gold-dark">
              Kamar &amp; Ketersediaan
           </p>
           <h2 class="mt-4 font-display text-4xl font-medium leading-tight tracking-tight sm:text-5xl">
@@ -372,39 +359,47 @@ const ADVANTAGES = [
       </div>
 
       {rooms.length > 0 && (
-        <div class="mb-10 flex flex-wrap gap-2" role="group" aria-label="Filter kamar" data-reveal>
-          <button
-            type="button"
-            data-filter=""
-            class="filter-chip is-active rounded-full border border-ink bg-ink px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
-          >
-            Semua Kamar
-          </button>
-          <button
-            type="button"
-            data-filter="AVAILABLE"
-            class="filter-chip rounded-full border border-sand bg-white px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
-          >
-            Tersedia
-          </button>
-          {roomTypes.map((type) => (
+        <div class="mb-10 rounded-2xl border border-sand bg-white p-4 shadow-card sm:p-5" data-reveal role="search" aria-label="Filter kamar">
+          <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <div>
+              <label for="catalog-filter-type" class="form-label">Tipe Kamar</label>
+              <div class="relative">
+                <select
+                  id="catalog-filter-type"
+                  class="w-full appearance-none rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 pr-10 text-sm text-ink transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
+                >
+                  <option value="">Semua Tipe</option>
+                  {roomTypes.map((type) => (
+                    <option value={type}>{type}</option>
+                  ))}
+                </select>
+                <svg class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+            </div>
+            <div>
+              <label for="catalog-filter-status" class="form-label">Status Ketersediaan</label>
+              <div class="relative">
+                <select
+                  id="catalog-filter-status"
+                  class="w-full appearance-none rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 pr-10 text-sm text-ink transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
+                >
+                  <option value="">Semua Status</option>
+                  <option value="AVAILABLE">Tersedia</option>
+                  <option value="BOOKED">Dipesan</option>
+                  <option value="OCCUPIED">Terisi</option>
+                  <option value="MAINTENANCE">Perawatan</option>
+                </select>
+                <svg class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+            </div>
             <button
               type="button"
-              data-filter={type}
-              class="filter-chip rounded-full border border-sand bg-white px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+              id="catalog-filter-reset"
+              class="h-[42px] justify-self-start text-sm font-semibold text-stone-500 underline decoration-sand underline-offset-4 transition hover:text-ink sm:justify-self-end"
             >
-              {type}
+              Atur Ulang
             </button>
-          ))}
-          {CLUSTERS.map((cluster) => (
-            <button
-              type="button"
-              data-filter={cluster.name}
-              class="filter-chip rounded-full border border-sand bg-white px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
-            >
-              {cluster.name}
-            </button>
-          ))}
+          </div>
         </div>
       )}
 
@@ -433,7 +428,6 @@ const ADVANTAGES = [
                 data-reveal
                 data-room-type={room.type}
                 data-room-status={room.status}
-                data-room-cluster={clusterOfRoom(room)}
                 class="group flex flex-col overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-lux"
               >
                 <div class="relative overflow-hidden">
@@ -464,9 +458,6 @@ const ADVANTAGES = [
                   <h3 class="mt-1.5 font-display text-2xl font-medium tracking-tight text-ink">
                     Kamar {room.roomNumber}
                   </h3>
-                  <span class="mt-1.5 inline-flex items-center rounded-full bg-cream px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-700">
-                    {clusterOfRoom(room)}
-                  </span>
                   <p class="mt-3 flex items-baseline gap-1.5">
                     <span class="font-display text-[26px] font-semibold leading-none text-ink">
                       {formatIDR(room.priceMonthly)}
@@ -514,7 +505,7 @@ const ADVANTAGES = [
                       data-detail-available={String(isAvailable)}
                       data-detail-room-id={room.id}
                       data-detail-room-label={`Kamar ${room.roomNumber} (${room.type})`}
-                      class="flex-1 cursor-pointer rounded-full border border-gold-dark/50 bg-white px-3 py-3 text-sm font-bold tracking-wide text-gold-dark transition hover:border-gold-dark hover:bg-cream active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2"
+                      class="btn flex-1 border border-gold-dark/50 bg-white text-gold-dark hover:border-gold-dark hover:bg-cream"
                     >
                       Lihat Detail
                     </button>
@@ -523,7 +514,7 @@ const ADVANTAGES = [
                       disabled={!isAvailable}
                       data-room-id={room.id}
                       data-room-label={`Kamar ${room.roomNumber} (${room.type})`}
-                      class={`open-booking-btn flex-[1.4] rounded-full px-3 py-3 text-sm font-bold tracking-wide transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 ${
+                      class={`open-booking-btn btn flex-[1.4] ${
                         isAvailable
                           ? 'bg-ink text-white shadow-card hover:bg-pine-800 cursor-pointer'
                           : 'cursor-not-allowed bg-stone-100 text-stone-400'
@@ -577,28 +568,28 @@ const ADVANTAGES = [
         <input type="hidden" id="booking-room-id" name="roomId" />
 
         <div>
-          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Nama Lengkap *</label>
+          <label class="form-label">Nama Lengkap *</label>
           <input type="text" name="tenantName" required placeholder="Sesuai KTP" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Nomor WhatsApp *</label>
+            <label class="form-label">Nomor WhatsApp *</label>
             <input type="tel" name="tenantPhone" required placeholder="0812xxxxxxxx" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
           </div>
           <div>
-            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Email</label>
+            <label class="form-label">Email</label>
             <input type="email" name="tenantEmail" placeholder="nama@email.com" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Tanggal Mulai Huni *</label>
+            <label class="form-label">Tanggal Mulai Huni *</label>
             <input type="date" name="checkInDate" required class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
           </div>
           <div>
-            <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Durasi Sewa *</label>
+            <label class="form-label">Durasi Sewa *</label>
             <select name="durationMonths" class="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30">
               <option value="1">1 Bulan</option>
               <option value="3">3 Bulan</option>
@@ -609,12 +600,12 @@ const ADVANTAGES = [
         </div>
 
         <div>
-          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Status / Kampus / Instansi</label>
+          <label class="form-label">Status / Kampus / Instansi</label>
           <input type="text" name="institution" placeholder="Contoh: Mahasiswa UNDIP / Polines / Karyawan" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
         </div>
 
         <div>
-          <label class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-stone-600">Catatan Tambahan</label>
+          <label class="form-label">Catatan Tambahan</label>
           <input type="text" name="notes" placeholder="Opsional" class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" />
         </div>
 
@@ -624,7 +615,7 @@ const ADVANTAGES = [
           <button type="button" id="cancel-modal-btn" class="px-4 py-2.5 text-sm font-semibold text-stone-600 transition hover:text-ink">
             Batal
           </button>
-          <button type="submit" id="submit-booking-btn" class="rounded-full bg-gold px-6 py-2.5 text-sm font-bold text-ink transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="submit" id="submit-booking-btn" class="btn btn-gold btn-lg w-full">
             Konfirmasi Booking
           </button>
         </div>
@@ -666,7 +657,7 @@ const ADVANTAGES = [
         <p id="detail-type" class="text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark"></p>
         <h3 id="detail-title" class="mt-1.5 font-display text-3xl font-medium tracking-tight text-ink"></h3>
 
-        <div class="mt-5 grid grid-cols-2 gap-4">
+        <div class="mt-5 grid gap-4 sm:grid-cols-2">
           <div class="rounded-xl bg-cream p-4">
             <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-500">Harga Bulanan</p>
             <p class="mt-1 font-display text-xl font-semibold text-ink"><span id="detail-price-monthly"></span><span class="ml-1 text-xs font-normal text-stone-500">/ bulan</span></p>
@@ -711,11 +702,6 @@ const ADVANTAGES = [
     border-color: #b08d5f;
     color: #121417;
   }
-  .filter-chip.is-active {
-    background: #121417;
-    border-color: #121417;
-    color: #fff;
-  }
 </style>
 
 <script define:vars={{ roomGalleries }}>
@@ -732,25 +718,33 @@ const ADVANTAGES = [
     });
   });
 
-  // Room filters
+  // Room catalog filters (dropdown Tipe + Status)
   const filterEmpty = document.getElementById('filter-empty');
-  document.querySelectorAll('[data-filter]').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      document.querySelectorAll('[data-filter]').forEach((c) => c.classList.toggle('is-active', c === chip));
-      const value = chip.getAttribute('data-filter') || '';
-      let visible = 0;
-      document.querySelectorAll('[data-room-type]').forEach((card) => {
-        const el = card;
-        const matches =
-          value === '' ||
-          el.getAttribute('data-room-type') === value ||
-          el.getAttribute('data-room-status') === value ||
-          el.getAttribute('data-room-cluster') === value;
-        el.classList.toggle('hidden', !matches);
-        if (matches) visible++;
-      });
-      filterEmpty?.classList.toggle('hidden', visible > 0);
+  const catalogTypeSelect = document.getElementById('catalog-filter-type') as HTMLSelectElement | null;
+  const catalogStatusSelect = document.getElementById('catalog-filter-status') as HTMLSelectElement | null;
+  const catalogResetBtn = document.getElementById('catalog-filter-reset');
+
+  function applyCatalogFilter() {
+    const type = catalogTypeSelect?.value || '';
+    const status = catalogStatusSelect?.value || '';
+    let visible = 0;
+    document.querySelectorAll('[data-room-type]').forEach((card) => {
+      const el = card;
+      const matches =
+        (type === '' || el.getAttribute('data-room-type') === type) &&
+        (status === '' || el.getAttribute('data-room-status') === status);
+      el.classList.toggle('hidden', !matches);
+      if (matches) visible++;
     });
+    filterEmpty?.classList.toggle('hidden', visible > 0);
+  }
+
+  catalogTypeSelect?.addEventListener('change', applyCatalogFilter);
+  catalogStatusSelect?.addEventListener('change', applyCatalogFilter);
+  catalogResetBtn?.addEventListener('click', () => {
+    if (catalogTypeSelect) catalogTypeSelect.value = '';
+    if (catalogStatusSelect) catalogStatusSelect.value = '';
+    applyCatalogFilter();
   });
 
   // Booking modal

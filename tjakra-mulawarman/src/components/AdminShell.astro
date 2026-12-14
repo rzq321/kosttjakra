@@ -8,11 +8,17 @@ const pathname = Astro.url.pathname;
 let pendingCount = 0;
 let uncontactedVisits = 0;
 let openTickets = 0;
+let unverifiedProperties = 0;
+let newInvestorLeads = 0;
+let pendingSewaBookings = 0;
 try {
-  [pendingCount, uncontactedVisits, openTickets] = await Promise.all([
+  [pendingCount, uncontactedVisits, openTickets, unverifiedProperties, newInvestorLeads, pendingSewaBookings] = await Promise.all([
     prisma.booking.count({ where: { status: 'PENDING' } }),
     prisma.visitSchedule.count({ where: { isContacted: false } }),
     prisma.maintenanceTicket.count({ where: { isResolved: false } }),
+    prisma.kostProperty.count({ where: { isVerified: false } }),
+    prisma.investorLead.count({ where: { leadStatus: 'NEW' } }),
+    prisma.roomBooking.count({ where: { bookingStatus: 'PENDING' } }),
   ]);
 } catch {
   // Badge bersifat dekoratif — abaikan bila database belum siap.
@@ -47,7 +53,13 @@ const ADMIN_NAV = [
     label: 'Perawatan',
     href: '/admin/perawatan',
     badge: openTickets,
-    icon: '<path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6l-3 3-2.5-.5-.5-2.5 3-3Z"/>',
+    icon: '<path d="M14.7 6.3a4.5 4.5 0 0 0 0 6.4L8 19.4a2.1 2.1 0 0 1-3-3l5.7-5.7a4.5 4.5 0 0 1 6.4 0zM14.7 6.3l3-3a4.5 4.5 0 0 1 6.4 6.4l-3 3"/>' ,
+  },
+  {
+    label: 'Marketplace',
+    href: '/admin/marketplace',
+    badge: unverifiedProperties + newInvestorLeads + pendingSewaBookings,
+    icon: '<path d="M3 9l1.4-4.5h15.2L21 9M3 9v11h18V9M3 9h18M9.5 20v-5.5h5V20"/>',
   },
 ];
 
@@ -115,12 +127,24 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
           href="/"
           class="block rounded-full border border-white/20 px-4 py-2 text-center text-xs font-bold tracking-wide transition hover:border-gold hover:text-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
-          Website Publik →
+          Halaman Penyewa →
+        </a>
+        <a
+          href="/sewa"
+          class="mt-2 block rounded-full border border-white/20 px-4 py-2 text-center text-xs font-bold tracking-wide transition hover:border-gold hover:text-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          Marketplace Sewa →
+        </a>
+        <a
+          href="/investasi"
+          class="mt-2 block rounded-full border border-gold/60 px-4 py-2 text-center text-xs font-bold tracking-wide text-gold-light transition hover:bg-gold hover:text-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          Halaman Investasi →
         </a>
         <form method="POST" action="/api/auth/logout">
           <button
             type="submit"
-            class="w-full rounded-full bg-gold px-4 py-2 text-xs font-bold tracking-wide text-ink transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            class="btn btn-gold btn-sm w-full"
           >
             Keluar
           </button>
@@ -139,7 +163,7 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
       <div class="flex items-center gap-2">
         <a href="/" class="rounded-full border border-white/25 px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:border-gold hover:text-gold-light active:scale-[0.98]">Publik →</a>
         <form method="POST" action="/api/auth/logout">
-          <button type="submit" class="rounded-full bg-gold px-3.5 py-1.5 text-[11px] font-bold text-ink transition hover:bg-gold-light active:scale-[0.98]">Keluar</button>
+          <button type="submit" class="btn btn-gold btn-sm">Keluar</button>
         </form>
       </div>
     </div>
@@ -167,7 +191,7 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
   </header>
 
   <!-- Konten -->
-  <div class="lg:pl-[264px]">
+  <div class="min-w-0 lg:pl-[264px]">
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <slot />
     </main>
@@ -200,7 +224,7 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
       <button
         type="button"
         id="confirm-yes"
-        class="rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-ink transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2"
+        class="btn btn-gold"
       >
         Ya, Lanjutkan
       </button>

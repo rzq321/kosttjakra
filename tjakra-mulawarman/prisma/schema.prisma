@@ -24,16 +24,53 @@ enum BookingStatus {
 enum Role {
   SUPERADMIN
   MANAGER
+  SALES_INVESTOR
+  ADMIN_KOST
+  OWNER_MITRA
+  TENANT
+}
+
+enum PaymentMethod {
+  CASH_KERAS
+  CASH_BERTAHAP
+  KPR
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  SURVEY_SCHEDULED
+  NEGOTIATION
+  CLOSED
+  LOST
+}
+
+enum SourceType {
+  INTERNAL_TJAKRA
+  PARTNER_MITRA
+}
+
+enum KostCategory {
+  PUTRA
+  PUTRI
+  CAMPUR
+}
+
+enum TenantOccupation {
+  MAHASISWA
+  KARYAWAN
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  password  String
-  role      Role     @default(MANAGER)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String         @id @default(cuid())
+  email      String         @unique
+  name       String
+  phone      String?
+  password   String
+  role       Role           @default(MANAGER)
+  properties KostProperty[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
 }
 
 model Room {
@@ -44,10 +81,10 @@ model Room {
   sizeSqm      Int
   priceMonthly Int
   priceYearly  Int
-  description   String?
-  imageUrl      String?
-  images        String[] @default([])
-  facilities    String[]
+  description  String?
+  imageUrl     String?
+  images       String[]            @default([])
+  facilities   String[]
   status       RoomStatus          @default(AVAILABLE)
   smartLockId  String?
   kwhMeterId   String?
@@ -95,4 +132,103 @@ model VisitSchedule {
   notes       String?
   isContacted Boolean  @default(false)
   createdAt   DateTime @default(now())
+}
+
+// === Fase Marketplace & Investor (additive) ===
+
+model ClusterPackage {
+  id             String         @id @default(cuid())
+  title          String
+  slug           String         @unique
+  totalRooms     Int
+  basePrice      BigInt
+  discountAmount BigInt         @default(0)
+  finalPrice     BigInt
+  dpPercentage   Decimal        @default(20) @db.Decimal(5, 2)
+  promoBadge     String?
+  description    String?
+  facilities     String[]
+  images         String[]       @default([])
+  isActive       Boolean        @default(true)
+  leads          InvestorLead[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model InvestorLead {
+  id               String          @id @default(cuid())
+  clusterPackageId String?
+  clusterPackage   ClusterPackage? @relation(fields: [clusterPackageId], references: [id], onDelete: SetNull)
+  fullName         String
+  whatsappNumber   String
+  email            String?
+  paymentMethod    PaymentMethod   @default(KPR)
+  surveyDate       DateTime?       @db.Date
+  leadStatus       LeadStatus      @default(NEW)
+  source           String?
+  notes            String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model KostProperty {
+  id                 String       @id @default(cuid())
+  ownerId            String?
+  owner              User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerName          String?
+  ownerWhatsapp      String?
+  name               String
+  slug               String       @unique
+  sourceType         SourceType
+  kostCategory       KostCategory @default(CAMPUR)
+  description        String?
+  address            String?
+  district           String       @default("Tembalang")
+  distanceToCampusKm Decimal?     @db.Decimal(4, 2)
+  latitude           Decimal?     @db.Decimal(9, 6)
+  longitude          Decimal?     @db.Decimal(9, 6)
+  generalFacilities  String[]
+  rules              String[]     @default([])
+  commissionNotes    String?
+  isVerified         Boolean      @default(false)
+  isPublished        Boolean      @default(false)
+  rooms              KostRoom[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model KostRoom {
+  id                 String        @id @default(cuid())
+  propertyId         String
+  property           KostProperty  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  roomNameOrNumber   String
+  priceMonthly       Int
+  priceYearly        Int?
+  roomSize           String?
+  roomFacilities     String[]
+  availabilityStatus RoomStatus    @default(AVAILABLE)
+  images             String[]      @default([])
+  bookings           RoomBooking[]
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@unique([propertyId, roomNameOrNumber])
+}
+
+model RoomBooking {
+  id                   String           @id @default(cuid())
+  bookingCode          String           @unique
+  roomId               String
+  room                 KostRoom         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  tenantName           String
+  tenantWhatsapp       String
+  tenantOccupation     TenantOccupation @default(MAHASISWA)
+  institutionOrCompany String?
+  checkInDate          DateTime         @db.Date
+  durationMonths       Int
+  totalAmount          BigInt
+  bookingStatus        BookingStatus    @default(PENDING)
+  notes                String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 }

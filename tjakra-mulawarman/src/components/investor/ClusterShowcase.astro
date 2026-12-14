@@ -1,0 +1,84 @@
+---
+interface ClusterLike {
+  name: string;
+  address: string;
+}
+
+interface Props {
+  clusters: ClusterLike[];
+  waNumber: string;
+}
+
+const { clusters, waNumber } = Astro.props;
+
+const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHref: string }> = {
+  'The Tjakra Mulawarman': {
+    tag: 'Kos Operasional · Jalur Sewa',
+    desc: 'Hunian kost eksklusif di Jl. Mulawarman Raya untuk mahasiswa dan profesional. Unitnya dipasarkan sebagai kamar satuan di halaman /sewa.',
+    ctaLabel: 'Lihat & Sewa Kamar →',
+    ctaHref: '/sewa',
+  },
+  'The Tjakra Kost Residence': {
+    tag: 'Cluster Investasi Kos · Jalur Investor',
+    desc: 'Paket cluster investasi 12 & 20 kamar all-in di halaman ini: promo hemat Rp400 juta, DP 20% KPR, dikelola manajemen kos profesional.',
+    ctaLabel: 'Simulasi ROI Cluster →',
+    ctaHref: '#simulasi-roi',
+  },
+  'The Tjakra Town House': {
+    tag: 'Cluster Town House · Jalur Sewa',
+    desc: 'Cluster townhouse di Tembalang–Banyumanik dengan unit hunian dan kamar mezzanine studio yang dipasarkan di halaman /sewa.',
+    ctaLabel: 'Lihat Unit →',
+    ctaHref: '/sewa',
+  },
+};
+---
+
+<section id="investor-cluster" class="scroll-mt-24 border-b border-sand bg-white py-14 sm:py-20">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div data-reveal>
+      <p class="flex items-center gap-3 eyebrow text-gold-dark">
+        <span class="h-px w-8 bg-gold" /> Investasi Cluster — The Tjakra
+      </p>
+      <h2 class="mt-3 max-w-2xl font-display text-3xl font-medium leading-tight tracking-tight text-ink sm:text-4xl">
+        Tiga Cluster, Dua Jalur yang Jelas
+      </h2>
+      <p class="mt-3 max-w-2xl text-sm leading-relaxed text-stone-600">
+        Halaman ini adalah jalur <strong>investor</strong>: penjualan unit cluster The Tjakra Kost Residence (12 &amp; 20 kamar)
+        lengkap dengan simulasi passive income. Pencarian dan penyewaan kamar satuan — di The Tjakra Mulawarman,
+        The Tjakra Town House — ada di halaman <a href="/sewa" class="font-semibold text-gold-dark underline">/sewa</a>.
+      </p>
+    </div>
+
+    <div class="mt-10 grid gap-5 md:grid-cols-3">
+      {
+        clusters.map((c) => {
+          const meta = META[c.name] ?? { tag: 'Cluster The Tjakra', desc: '', ctaLabel: 'Pelajari →', ctaHref: '/sewa' };
+          const waMsg = encodeURIComponent(
+            `Halo The Tjakra, saya ingin bertanya tentang cluster ${c.name} (${c.address}). Mohon info lengkapnya. Terima kasih.`
+          );
+          return (
+            <article class="flex flex-col rounded-3xl border border-sand bg-ivory p-6 shadow-card" data-reveal>
+              <span class="w-fit rounded-full bg-gold px-2.5 py-1 text-[11px] font-bold text-ink">{meta.tag}</span>
+              <h3 class="mt-4 font-display text-2xl font-semibold text-ink">{c.name}</h3>
+              <p class="mt-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-stone-400">{c.address}</p>
+              <p class="mt-3 flex-1 text-sm leading-relaxed text-stone-600">{meta.desc}</p>
+              <div class="mt-5 flex flex-wrap items-center gap-3">
+                <a href={meta.ctaHref} class="text-sm font-bold text-gold-dark hover:underline">
+                  {meta.ctaLabel}
+                </a>
+                <a
+                  href={`https://wa.me/${waNumber}?text=${waMsg}`}
+                  target="_blank"
+                  rel="noopener"
+                  class="text-sm font-semibold text-emerald-700 hover:underline"
+                >
+                  Tanya via WhatsApp
+                </a>
+              </div>
+            </article>
+          );
+        })
+      }
+    </div>
+  </div>
+</section>

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { prisma } from '../../../lib/prisma';
 import { getAdminSession } from '../../../lib/auth';
+import { syncRoomToKostRoom } from '../../../lib/roomSync';
 
 const MAX_IMAGE_LENGTH = 2_500_000;
 const MAX_IMAGES = 5;
@@ -113,7 +114,11 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
       if (sanitizedImages === null) data.images = cover ? [cover] : [];
     }
 
-    const room = await prisma.room.update({ where: { id: roomId }, data: data as any });
+    const room = await prisma.$transaction(async (tx) => {
+      const updated = await tx.room.update({ where: { id: roomId }, data: data as any });
+      await syncRoomToKostRoom(tx as any, existing.roomNumber, updated);
+      return updated;
+    });
     return new Response(JSON.stringify({ success: true, room }), { status: 200 });
   } catch (error: any) {
     return new Response(JSON.stringify({ error: error.message }), { status: 400 });

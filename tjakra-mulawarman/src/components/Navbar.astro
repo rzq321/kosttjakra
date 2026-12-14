@@ -1,11 +1,28 @@
 ---
-const NAV_LINKS = [
-  { label: 'Beranda', href: '/' },
-  { label: 'Tipe Kamar', href: '#pilihan-hunian' },
-  { label: 'Kamar & Harga', href: '#kamar' },
-  { label: 'Lokasi', href: '#lokasi' },
-  { label: 'Jadwal Survei', href: '#survei' },
-];
+interface Props {
+  variant?: 'tenant' | 'investor';
+}
+
+const { variant = 'tenant' } = Astro.props;
+const isInvestor = variant === 'investor';
+
+const NAV_LINKS = isInvestor
+  ? [
+      { label: 'Beranda', href: '/' },
+      { label: 'Investasi Cluster', href: '/investasi' },
+      { label: 'Paket Cluster', href: '#investor-cluster' },
+      { label: 'Simulasi ROI', href: '#simulasi-roi' },
+      { label: 'Lokasi', href: '#lokasi' },
+      { label: 'Minta Brosur', href: '#request-brosur' },
+    ]
+  : [
+      { label: 'Beranda', href: '/' },
+      { label: 'Investasi Cluster', href: '/investasi' },
+      { label: 'Tipe Kamar', href: '#pilihan-hunian' },
+      { label: 'Kamar & Harga', href: '#kamar' },
+      { label: 'Lokasi', href: '#lokasi' },
+      { label: 'Jadwal Survei', href: '#survei' },
+    ];
 ---
 
 <header
@@ -15,11 +32,11 @@ const NAV_LINKS = [
   <div
     class="mx-auto flex h-[96px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8"
   >
-    <a href="/" class="group flex items-center gap-3" aria-label="The Tjakra Beranda">
-      <img src="/logo.png" alt="Logo THE TJAKRA" class="h-[54px] w-auto max-w-[58vw] shrink-0 object-contain sm:h-[78px] sm:max-w-[320px]" />
+    <a href={isInvestor ? '/investasi' : '/'} class="group flex items-center gap-3" aria-label="The Tjakra Beranda">
+      <img src="/logo.png" alt="Logo THE TJAKRA" class="h-11 w-auto object-contain sm:h-[78px] sm:max-w-[260px]" />
     </a>
 
-    <nav class="hidden items-center gap-8 lg:flex" aria-label="Navigasi utama">
+    <nav class="hidden items-center gap-6 xl:flex 2xl:gap-8" aria-label="Navigasi utama">
       {
         NAV_LINKS.map((link) => (
           <a
@@ -35,20 +52,26 @@ const NAV_LINKS = [
     <div class="flex items-center gap-2 sm:gap-3">
       <a
         href="/admin/login"
-        class="nav-muted hidden text-[12px] font-semibold uppercase tracking-[0.14em] transition-colors hover:text-gold md:block"
+        class="nav-muted hidden text-[12px] font-semibold uppercase tracking-[0.14em] transition-colors hover:text-gold 2xl:block"
       >
         Portal Pengelola
       </a>
       <a
-        href="#kamar"
-        class="rounded-full bg-gold px-5 py-2.5 text-[13px] font-bold tracking-wide text-ink shadow-card transition hover:bg-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2"
+        href="/sewa"
+        class="hidden rounded-full border border-gold px-4 py-2 text-[13px] font-bold text-gold transition hover:bg-gold hover:text-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 lg:block"
       >
-        Booking Kamar
+        Cari &amp; Sewa Kamar Kost →
+      </a>
+      <a
+        href={isInvestor ? '#request-brosur' : '#kamar'}
+        class="btn btn-gold"
+      >
+        {isInvestor ? 'Minta Brosur Cluster' : 'Booking Kamar'}
       </a>
       <button
         id="mobile-menu-btn"
         type="button"
-        class="nav-fg flex h-10 w-10 items-center justify-center rounded-full border border-white/25 transition hover:border-gold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 lg:hidden"
+        class="nav-fg flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 transition hover:border-gold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 xl:hidden"
         aria-label="Buka menu navigasi"
         aria-expanded="false"
       >
@@ -59,7 +82,7 @@ const NAV_LINKS = [
     </div>
   </div>
 
-  <div id="mobile-menu" class="hidden bg-ink/97 backdrop-blur-md lg:hidden">
+  <div id="mobile-menu" class="hidden max-h-[calc(100dvh-96px)] overflow-y-auto bg-ink/97 backdrop-blur-md xl:hidden">
     <nav class="mx-auto max-w-7xl space-y-1 px-4 py-5 sm:px-6" aria-label="Navigasi seluler">
       {
         NAV_LINKS.map((link) => (
@@ -71,6 +94,12 @@ const NAV_LINKS = [
           </a>
         ))
       }
+      <a
+        href="/sewa"
+        class="mobile-nav-link block rounded-md px-3 py-2.5 text-sm font-bold text-gold-light transition hover:bg-white/5 hover:text-white"
+      >
+        Cari &amp; Sewa Kamar Kost →
+      </a>
       <a
         href="/admin/login"
         class="mobile-nav-link block rounded-md px-3 py-2.5 text-sm font-semibold text-stone-400 transition hover:text-white"

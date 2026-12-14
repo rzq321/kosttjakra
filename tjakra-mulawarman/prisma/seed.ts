@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { reconcileInternalRooms } from '../src/lib/roomSync';
 
 const prisma = new PrismaClient();
 
@@ -126,6 +127,102 @@ async function main() {
       },
     });
   }
+
+  // === Paket Cluster Investasi (halaman /) ===
+  const clusterFacilities = [
+    'Full Furnish',
+    'Free AC Tiap Kamar',
+    'Free Water Heater',
+    'CCTV 24 Jam',
+    'Smart Door Lock System',
+    'Free WiFi 1 Tahun',
+    'Pengelolaan Manajemen Kos Profesional',
+    'Jaminan Legalitas SHM/AJB',
+  ];
+  await prisma.clusterPackage.upsert({
+    where: { slug: 'tipe-12-kamar' },
+    update: {
+      title: 'The Tjakra Kost Residence — Tipe 12 Kamar',
+      description: 'Cluster investasi kos The Tjakra Kost Residence: 12 kamar siap huni dan langsung beroperasi di kawasan UNDIP Tembalang.',
+    },
+    create: {
+      title: 'The Tjakra Kost Residence — Tipe 12 Kamar',
+      slug: 'tipe-12-kamar',
+      totalRooms: 12,
+      basePrice: BigInt(2800000000),
+      discountAmount: BigInt(400000000),
+      finalPrice: BigInt(2400000000),
+      dpPercentage: 20,
+      promoBadge: 'Promo Merdeka — Hemat Rp400 Juta',
+      description: 'Cluster investasi kos The Tjakra Kost Residence: 12 kamar siap huni dan langsung beroperasi di kawasan UNDIP Tembalang.',
+      facilities: clusterFacilities,
+      isActive: true,
+    },
+  });
+  await prisma.clusterPackage.upsert({
+    where: { slug: 'tipe-20-kamar' },
+    update: {
+      title: 'The Tjakra Kost Residence — Tipe 20 Kamar',
+      description: 'Cluster investasi kos The Tjakra Kost Residence: 20 kamar dengan skala ekonomi terbaik untuk passive income maksimal.',
+    },
+    create: {
+      title: 'The Tjakra Kost Residence — Tipe 20 Kamar',
+      slug: 'tipe-20-kamar',
+      totalRooms: 20,
+      basePrice: BigInt(3900000000),
+      discountAmount: BigInt(400000000),
+      finalPrice: BigInt(3500000000),
+      dpPercentage: 20,
+      promoBadge: 'Promo Merdeka — Hemat Rp400 Juta',
+      description: 'Cluster investasi kos The Tjakra Kost Residence: 20 kamar dengan skala ekonomi terbaik untuk passive income maksimal.',
+      facilities: clusterFacilities,
+      isActive: true,
+    },
+  });
+
+  // === Properti internal The Tjakra Mulawarman (rental /sewa) ===
+  // Nama lama "The Tjakra Kost Residence" adalah brand cluster investasi (halaman /investasi),
+  // sedangkan properti rental internal adalah The Tjakra Mulawarman.
+  const internalData = {
+    ownerName: 'Manajemen The Tjakra',
+    ownerWhatsapp: '6281228009900',
+    name: 'The Tjakra Mulawarman',
+    slug: 'the-tjakra-mulawarman',
+    sourceType: 'INTERNAL_TJAKRA' as const,
+    kostCategory: 'CAMPUR' as const,
+    description: 'Kos eksklusif smart living di Jl. Mulawarman Raya dengan fasilitas lengkap untuk mahasiswa dan profesional.',
+    address: 'Jl. Mulawarman Raya, Tembalang, Banyumanik, Kota Semarang',
+    district: 'Tembalang',
+    distanceToCampusKm: 0.8,
+    generalFacilities: ['WiFi 6', 'Parkir Motor & Mobil', 'Laundry', 'Dapur Bersama', 'Lounge', 'CCTV Area Umum', 'Generator'],
+    rules: ['Jam malam fleksibel dengan smart lock', 'Bukan untuk pasangan tanpa surat nikah', 'Dilarang merokok di area umum'],
+    isVerified: true,
+    isPublished: true,
+  };
+  const existingInternal =
+    (await prisma.kostProperty.findUnique({ where: { slug: 'the-tjakra-mulawarman' } })) ??
+    (await prisma.kostProperty.findUnique({ where: { slug: 'the-tjakra-kost-residence' } }));
+  const internalProperty = existingInternal
+    ? await prisma.kostProperty.update({ where: { id: existingInternal.id }, data: internalData })
+    : await prisma.kostProperty.create({ data: internalData });
+  for (const r of roomsData) {
+    await prisma.kostRoom.upsert({
+      where: { propertyId_roomNameOrNumber: { propertyId: internalProperty.id, roomNameOrNumber: r.roomNumber } },
+      update: {},
+      create: {
+        propertyId: internalProperty.id,
+        roomNameOrNumber: r.roomNumber,
+        priceMonthly: r.priceMonthly,
+        priceYearly: r.priceYearly,
+        roomSize: `${r.sizeSqm} m²`,
+        roomFacilities: r.facilities,
+        availabilityStatus: r.status,
+        images: r.images && r.images.length > 0 ? r.images : r.imageUrl ? [r.imageUrl] : [],
+      },
+    });
+  }
+  // Sinkronkan KostRoom internal dengan Room (sumber kebenaran panel Kamar)
+  await reconcileInternalRooms(prisma as any);
 
   console.log('Seeding selesai! Admin: admin@tjakramulawarman.id | Pass: TjakraSemarang2026!');
 }
