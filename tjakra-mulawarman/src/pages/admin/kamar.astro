@@ -466,8 +466,7 @@ const labelClasses = 'form-label';
   addRoomForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (addRoomFeedback) addRoomFeedback.classList.add('hidden');
-    addRoomBtn.disabled = true;
-    addRoomBtn.textContent = 'Menyimpan…';
+    if (addRoomBtn) { addRoomBtn.disabled = true; addRoomBtn.textContent = 'Menyimpan…'; }
 
     const payload = Object.fromEntries(new FormData(addRoomForm).entries());
     payload.imageUrl = addImagesData[0] ?? null;
@@ -488,8 +487,7 @@ const labelClasses = 'form-label';
         addRoomFeedback.textContent = err?.message || 'Gagal menambah kamar.';
         addRoomFeedback.classList.remove('hidden');
       }
-      addRoomBtn.disabled = false;
-      addRoomBtn.textContent = '+ Simpan Kamar';
+      if (addRoomBtn) { addRoomBtn.disabled = false; addRoomBtn.textContent = '+ Simpan Kamar'; }
     }
   });
 
@@ -518,9 +516,10 @@ const labelClasses = 'form-label';
     renderEditGallery();
   });
 
-  const val = (id) => document.getElementById(id);
+  const val = (id) => document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
   const setVal = (id, v) => {
-    document.getElementById(id).value = String(v ?? '');
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+    if (el) el.value = String(v ?? '');
   };
 
   function closeEditModal() {
@@ -545,12 +544,13 @@ const labelClasses = 'form-label';
     setVal('edit-kwh', room.kwhMeterId ?? '');
     setVal('edit-room-desc', room.description ?? '');
     setVal('edit-room-facilities', (room.facilities || []).join(', '));
-    document.getElementById('edit-modal-title').textContent = `Ubah Kamar ${room.roomNumber}`;
+    const titleEl = document.getElementById('edit-modal-title');
+    if (titleEl) titleEl.textContent = `Ubah Kamar ${room.roomNumber}`;
 
     editGallery =
       Array.isArray(room.images) && room.images.length > 0 ? [...room.images] : room.imageUrl ? [room.imageUrl] : [];
-    editFileInput.value = '';
-    editUrlInput.value = '';
+    editFileInput && (editFileInput.value = '');
+    editUrlInput && (editUrlInput.value = '');
     renderEditGallery();
     editFeedback?.classList.add('hidden');
     editModal?.classList.remove('hidden');
@@ -611,24 +611,23 @@ const labelClasses = 'form-label';
   editForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     editFeedback?.classList.add('hidden');
-    editSubmitBtn.disabled = true;
-    editSubmitBtn.textContent = 'Menyimpan…';
+    if (editSubmitBtn) { editSubmitBtn.disabled = true; editSubmitBtn.textContent = 'Menyimpan…'; }
 
-    const roomNumber = val('edit-room-number').value;
+    const roomNumber = val('edit-room-number')?.value || '';
     const payload = {
-      roomId: val('edit-room-id').value,
+      roomId: val('edit-room-id')?.value || '',
       roomNumber,
-      floor: Number(val('edit-room-floor').value),
-      type: val('edit-room-type').value,
-      status: val('edit-room-status').value,
-      sizeSqm: Number(val('edit-room-size').value),
-      priceMonthly: Number(val('edit-room-price').value),
-      description: val('edit-room-desc').value,
-      facilities: val('edit-room-facilities').value,
-      smartLockId: val('edit-smart-lock').value.trim() || null,
-      kwhMeterId: val('edit-kwh').value.trim() || null,
+      floor: Number(val('edit-room-floor')?.value || 0),
+      type: val('edit-room-type')?.value || '',
+      status: val('edit-room-status')?.value || '',
+      sizeSqm: Number(val('edit-room-size')?.value || 0),
+      priceMonthly: Number(val('edit-room-price')?.value || 0),
+      description: val('edit-room-desc')?.value || '',
+      facilities: val('edit-room-facilities')?.value || '',
+      smartLockId: (val('edit-smart-lock')?.value || '').trim() || null,
+      kwhMeterId: (val('edit-kwh')?.value || '').trim() || null,
     };
-    const yearly = val('edit-room-yearly').value;
+    const yearly = val('edit-room-yearly')?.value || '';
     // Hanya kirim tahunan bila diubah admin; bila tidak, API menghitung ulang 11 × bulanan
     if (yearly && Number(yearly) !== editOriginalYearly) payload.priceYearly = Number(yearly);
 
@@ -652,8 +651,7 @@ const labelClasses = 'form-label';
         editFeedback.textContent = err?.message || 'Gagal memperbarui kamar.';
         editFeedback.classList.remove('hidden');
       }
-      editSubmitBtn.disabled = false;
-      editSubmitBtn.textContent = 'Simpan Perubahan';
+      if (editSubmitBtn) { editSubmitBtn.disabled = false; editSubmitBtn.textContent = 'Simpan Perubahan'; }
     }
   });
 </script>

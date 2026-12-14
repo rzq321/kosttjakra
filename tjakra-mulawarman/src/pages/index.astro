@@ -686,7 +686,7 @@ const ADVANTAGES = [
             id="detail-book-btn"
             data-room-id=""
             data-room-label=""
-            class="open-booking-btn rounded-full bg-ink px-6 py-3 text-sm font-bold tracking-wide text-white shadow-card transition hover:bg-pine-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none"
+            class="rounded-full bg-ink px-6 py-3 text-sm font-bold tracking-wide text-white shadow-card transition hover:bg-pine-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none"
           >
             Booking Kamar Ini
           </button>
@@ -854,24 +854,32 @@ const ADVANTAGES = [
     });
   });
 
+  const openBookingModal = (roomId: string, label: string) => {
+    const roomIdInput = document.getElementById('booking-room-id') as HTMLInputElement | null;
+    const titleEl = document.getElementById('modal-room-title');
+    if (roomIdInput) roomIdInput.value = roomId;
+    if (titleEl) titleEl.textContent = label;
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+  };
+
   document.getElementById('close-detail-btn')?.addEventListener('click', closeDetail);
   document.getElementById('close-detail-btn-secondary')?.addEventListener('click', closeDetail);
-  detailBookBtn?.addEventListener('click', closeDetail);
+  detailBookBtn?.addEventListener('click', () => {
+    const roomId = detailBookBtn.getAttribute('data-room-id') || '';
+    const label = detailBookBtn.getAttribute('data-room-label') || '';
+    closeDetail();
+    if (roomId) openBookingModal(roomId, label);
+  });
   detailModal?.addEventListener('click', (e) => {
     if (e.target === detailModal) closeDetail();
   });
 
   document.querySelectorAll('.open-booking-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
-      const target = e.currentTarget;
-      const roomId = target.getAttribute('data-room-id') || '';
-      const label = target.getAttribute('data-room-label') || '';
-
-      document.getElementById('booking-room-id').value = roomId;
-      document.getElementById('modal-room-title').textContent = label;
-      modal?.classList.remove('hidden');
-      modal?.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      const target = e.currentTarget as HTMLElement;
+      openBookingModal(target.getAttribute('data-room-id') || '', target.getAttribute('data-room-label') || '');
     });
   });
 
@@ -895,9 +903,8 @@ const ADVANTAGES = [
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const submitBtn = document.getElementById('submit-booking-btn');
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Memproses...';
+    const submitBtn = document.getElementById('submit-booking-btn') as HTMLButtonElement | null;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Memproses...'; }
 
     const formData = new FormData(form);
     const payload = Object.fromEntries(formData.entries());
@@ -925,8 +932,7 @@ const ADVANTAGES = [
         alertBox.textContent = err.message;
         alertBox.classList.remove('hidden');
       }
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Konfirmasi Booking';
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Konfirmasi Booking'; }
     }
   });
 </script>

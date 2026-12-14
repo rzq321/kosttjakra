@@ -232,22 +232,27 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
 </MainLayout>
 
 <script>
-  async function patchJson(url: string, body: any): Promise<boolean> {
-    try {
-      const res = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!res.ok) throw new Error('Request gagal');
-      window.location.reload();
-      return true;
-    } catch {
-      alert('Gagal menyimpan perubahan. Silakan coba lagi.');
-      return false;
-    }
+  const toast = (window as any).__adminToast as (message: string, ok?: boolean) => void;
+
+  async function patchJson(url: string, body: any): Promise<void> {
+    const res = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Request gagal');
+    window.location.reload();
+  }
+
+  function handleAction(btn: HTMLButtonElement, run: () => Promise<void>) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    run().catch((err: any) => {
+      toast(err?.message || 'Gagal menyimpan perubahan. Silakan coba lagi.', false);
+      btn.disabled = false;
+    });
   }
 
   document.querySelectorAll<HTMLButtonElement>('[data-prop-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      btn.disabled = true;
-      patchJson('/api/admin/properti/status', { id: btn.dataset.id, [btn.dataset.field || '']: btn.dataset.value === 'true' });
+      handleAction(btn, () => patchJson('/api/admin/properti/status', { id: btn.dataset.id, [btn.dataset.field || '']: btn.dataset.value === 'true' }));
     });
   });
 
@@ -255,8 +260,7 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     btn.addEventListener('click', () => {
       const select = document.querySelector<HTMLSelectElement>(`[data-lead-status-select="${btn.dataset.leadSave}"]`);
       if (!select) return;
-      btn.disabled = true;
-      patchJson('/api/admin/leads/status', { id: btn.dataset.leadSave, leadStatus: select.value });
+      handleAction(btn, () => patchJson('/api/admin/leads/status', { id: btn.dataset.leadSave, leadStatus: select.value }));
     });
   });
 
@@ -264,8 +268,7 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     btn.addEventListener('click', () => {
       const select = document.querySelector<HTMLSelectElement>(`[data-booking-status-select="${btn.dataset.bookingSave}"]`);
       if (!select) return;
-      btn.disabled = true;
-      patchJson('/api/admin/sewa-bookings/status', { id: btn.dataset.bookingSave, bookingStatus: select.value });
+      handleAction(btn, () => patchJson('/api/admin/sewa-bookings/status', { id: btn.dataset.bookingSave, bookingStatus: select.value }));
     });
   });
 </script>
