@@ -20,8 +20,16 @@ try {
   });
 } catch (err: any) {
   console.error('[Prisma Error on /]:', err?.message || err);
-  dbError =
-    'Database PostgreSQL belum terhubung atau tabel belum dimigrasi. Jalankan perintah "npx prisma db push" dan "npm run db:seed" di terminal.';
+  const code = err?.code;
+  if (code === 'P1000' || code === 'P1001' || code === 'P1011') {
+    dbError =
+      'Koneksi database gagal: kredensial DATABASE_URL tidak valid atau ditolak server. Perbarui DATABASE_URL di file .env dengan connection string terbaru dari Neon, lalu restart dev server. (Database sudah termigrasi — perintah db push/seed tidak akan memperbaiki error autentikasi ini.)';
+  } else if (code === 'P2021' || code === 'P2022') {
+    dbError =
+      'Tabel database belum dimigrasi. Jalankan perintah "npx prisma migrate deploy" dan "npm run db:seed" di terminal.';
+  } else {
+    dbError = 'Gagal memuat data dari PostgreSQL. Periksa koneksi database Anda (detail error tercatat di log terminal server).';
+  }
 }
 
 const availableCount = rooms.filter((r) => r.status === 'AVAILABLE').length;
@@ -403,10 +411,17 @@ const ADVANTAGES = [
       {rooms.length === 0 ? (
         <div class="rounded-2xl border border-sand bg-white p-12 text-center shadow-card">
           <p class="font-display text-xl text-ink">Belum ada data kamar kost yang ditampilkan.</p>
-          <p class="mx-auto mt-2 max-w-md text-sm text-stone-500">
-            Jalankan <code class="rounded bg-cream px-2 py-0.5 text-ink">npx prisma db push &amp;&amp; npm run db:seed</code> untuk
-            mengisi data kamar awal.
-          </p>
+          {dbError ? (
+            <p class="mx-auto mt-2 max-w-md text-sm text-stone-500">
+              Koneksi database sedang bermasalah — lihat pesan di bagian atas halaman dan log terminal server untuk
+              detailnya.
+            </p>
+          ) : (
+            <p class="mx-auto mt-2 max-w-md text-sm text-stone-500">
+              Jalankan <code class="rounded bg-cream px-2 py-0.5 text-ink">npx prisma migrate deploy &amp;&amp; npm run db:seed</code> untuk
+              mengisi data kamar awal.
+            </p>
+          )}
         </div>
       ) : (
         <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
