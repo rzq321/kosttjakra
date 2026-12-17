@@ -5,7 +5,9 @@ import { syncKostRoomStatusToRoom } from '../../../../lib/roomSync';
 
 const VALID = ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CANCELLED'];
 const ROOM_STATUS: Record<string, 'AVAILABLE' | 'BOOKED' | 'OCCUPIED'> = {
-  PENDING: 'AVAILABLE',
+  // Pengajuan yang masuk langsung menahan kamar (status BOOKED sejak dibuat dari /sewa),
+  // jadi status PENDING di panel juga harus tetap menahan kamar agar tidak terdouble-booking.
+  PENDING: 'BOOKED',
   CONFIRMED: 'BOOKED',
   CHECKED_IN: 'OCCUPIED',
   CANCELLED: 'AVAILABLE',

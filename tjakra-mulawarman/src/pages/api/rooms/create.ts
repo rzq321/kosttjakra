@@ -72,6 +72,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           priceMonthly,
           priceYearly: body.priceYearly ? Number(body.priceYearly) : priceMonthly * 11,
           description: body.description ? String(body.description) : null,
+          location: String(body.location || '').trim() || null,
           imageUrl: coverImage,
           images: galleryImages,
           facilities,

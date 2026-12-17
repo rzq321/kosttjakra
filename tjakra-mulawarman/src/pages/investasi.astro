@@ -5,26 +5,44 @@ import LocationMap from '../components/LocationMap.astro';
 import ClusterShowcase from '../components/investor/ClusterShowcase.astro';
 import RoiCalculator from '../components/investor/RoiCalculator.astro';
 import InvestorLeadForm from '../components/investor/InvestorLeadForm.astro';
+import FaqSection from '../components/public/FaqSection.astro';
 import { prisma } from '../lib/prisma';
 import { CLUSTERS } from '../lib/clusters';
 import { ADMIN_WHATSAPP, normalizeWaNumber } from '../lib/whatsapp';
+import { formatIDRShort } from '../lib/format';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 
-let investorPackages: { id: string; title: string; totalRooms: number; finalPrice: number }[] = [];
+let investorPackages: { id: string; title: string; totalRooms: number; finalPrice: number; discountAmount: number; dpPercentage: number; location: string | null; description: string | null; facilities: string[]; images: string[] }[] = [];
 try {
   const rows = await prisma.clusterPackage.findMany({
     where: { isActive: true },
     orderBy: { totalRooms: 'asc' },
   });
-  investorPackages = rows.map((p) => ({ id: p.id, title: p.title, totalRooms: p.totalRooms, finalPrice: Number(p.finalPrice) }));
+  investorPackages = rows.map((p) => ({
+    id: p.id,
+    title: p.title,
+    totalRooms: p.totalRooms,
+    finalPrice: Number(p.finalPrice),
+    discountAmount: Number(p.discountAmount),
+    dpPercentage: Number(p.dpPercentage),
+    location: p.location ?? null,
+    description: p.description ?? null,
+    facilities: p.facilities ?? [],
+    images: p.images ?? [],
+  }));
 } catch (err: any) {
   console.error('[Prisma ClusterPackage Error on /investasi]:', err?.message || err);
 }
+const maxDiscount = investorPackages.reduce((max, p) => Math.max(max, p.discountAmount), 0);
+const heroDpPercentage = investorPackages[0]?.dpPercentage ?? 20;
+const heroRoomsLabel = investorPackages.length
+  ? [...new Set(investorPackages.map((p) => p.totalRooms))].join(' & ')
+  : '12 & 20';
 const INVESTOR_WA = normalizeWaNumber(ADMIN_WHATSAPP);
 const waMsg = encodeURIComponent(
-  'Halo The Tjakra, saya tertarik investasi cluster The Tjakra Kost Residence (12/20 kamar). Mohon info brosur, harga, dan skema KPR DP 20%. Terima kasih.'
+  `Halo The Tjakra, saya tertarik investasi cluster The Tjakra Kost Residence (${heroRoomsLabel} kamar). Mohon info brosur, harga, dan skema KPR DP ${heroDpPercentage}%. Terima kasih.`
 );
 ---
 
@@ -43,16 +61,16 @@ const waMsg = encodeURIComponent(
       loading="eager"
     />
     <div class="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/40"></div>
-    <div class="relative mx-auto max-w-7xl px-4 pb-16 pt-40 sm:px-6 sm:pb-20 lg:px-8">
+    <div class="relative mx-auto max-w-6xl px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 lg:px-8">
       <div class="max-w-3xl" data-reveal>
-        <h1 class="font-display text-4xl font-medium leading-[1.08] tracking-tight sm:text-6xl">
+        <h1 class="font-display text-display font-medium">
           The Tjakra <em class="italic text-gold-light">Kost Residence</em> — cluster kos 12 &amp; 20 kamar, all-in dikelola.
         </h1>
-        <p class="mt-6 max-w-xl text-base leading-relaxed text-white/78 sm:text-lg">
-          Miliki unit cluster investasi kos di kawasan UNDIP Tembalang: promo hemat Rp400 juta, DP 20% via KPR,
+        <p class="mt-4 max-w-xl text-base leading-relaxed text-white/78">
+          Miliki unit cluster investasi kos di kawasan UNDIP Tembalang: promo hemat {maxDiscount > 0 ? formatIDRShort(maxDiscount) : 'khusus'} , DP {heroDpPercentage}% via KPR,
           dan pendapatan sewa bulanan yang dikelola manajemen kos profesional.
         </p>
-        <div class="mt-9 flex flex-wrap items-center gap-4">
+        <div class="mt-6 flex flex-wrap items-center gap-3">
           <a
             href="#simulasi-roi"
             class="btn btn-gold btn-lg"
@@ -66,6 +84,25 @@ const waMsg = encodeURIComponent(
             Minta Brosur &amp; Survei
           </a>
         </div>
+        <div class="mt-8 grid max-w-2xl gap-3 sm:grid-cols-3">
+          {[
+            { value: heroRoomsLabel, label: 'Kamar per cluster, all-in' },
+            { value: `DP ${heroDpPercentage}%`, label: 'Skema KPR tersedia' },
+            { value: maxDiscount > 0 ? formatIDRShort(maxDiscount) : 'Promo', label: 'Promo hemat saat ini' },
+          ].map((stat) => (
+            <div class="rounded-2xl border border-white/15 bg-white/5 px-4 py-3.5 backdrop-blur-sm">
+              <p class="font-display text-xl font-semibold text-gold-light">{stat.value}</p>
+              <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">{stat.label}</p>
+            </div>
+          ))}
+        </div>
+        <div class="mt-6 flex max-w-2xl flex-wrap gap-2" aria-label="Kepercayaan investasi">
+          {['All-in dikelola manajemen kos', 'Lokasi Tembalang, selangkah ke UNDIP', 'Harga & promo tampil transparan', 'Brosur dan survei lokasi gratis'].map((badge) => (
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-stone-200">
+              <span class="text-gold-light" aria-hidden="true">✓</span>{badge}
+            </span>
+          ))}
+        </div>
         <p class="mt-8 text-[13px] leading-relaxed text-white/60">
           Halaman ini khusus <strong class="text-white/85">investor cluster</strong>. Mencari kamar untuk ditinggali?
           Pemasaran kamar kost ada di halaman terpisah
@@ -76,14 +113,15 @@ const waMsg = encodeURIComponent(
     </div>
   </section>
 
-  <ClusterShowcase clusters={CLUSTERS.map((c) => ({ name: c.name, address: c.address }))} waNumber={INVESTOR_WA} />
+  <ClusterShowcase clusters={CLUSTERS.map((c) => ({ name: c.name, address: c.address }))} waNumber={INVESTOR_WA} packages={investorPackages} />
   <RoiCalculator packages={investorPackages} waNumber={INVESTOR_WA} />
   <InvestorLeadForm packages={investorPackages} />
   <LocationMap variant="investor" ctaHref="#request-brosur" ctaLabel="Minta Brosur & Jadwalkan Survei →" />
+  <FaqSection variant="investor" />
 
   <!-- FOOTER INVESTOR -->
   <footer class="bg-ink text-stone-300">
-    <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <div class="flex flex-col justify-between gap-8 md:flex-row md:items-start">
         <div class="max-w-md">
           <p class="font-display text-lg font-semibold text-white">THE TJAKRA — Investasi Cluster</p>

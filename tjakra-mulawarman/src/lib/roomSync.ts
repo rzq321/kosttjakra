@@ -19,6 +19,10 @@ interface RoomLike {
   facilities: string[];
   images: string[];
   imageUrl?: string | null;
+  type?: string | null;
+  floor?: number | null;
+  description?: string | null;
+  location?: string | null;
 }
 
 export async function syncRoomToKostRoom(db: Db, prevRoomNumber: string, room: RoomLike) {
@@ -29,6 +33,10 @@ export async function syncRoomToKostRoom(db: Db, prevRoomNumber: string, room: R
     priceMonthly: room.priceMonthly,
     priceYearly: room.priceYearly,
     roomSize: `${room.sizeSqm} m²`,
+    roomType: room.type ?? null,
+    floor: room.floor ?? null,
+    description: room.description ?? null,
+    location: room.location ?? null,
     roomFacilities: room.facilities,
     availabilityStatus: room.status as any,
     images: room.images && room.images.length > 0 ? room.images : room.imageUrl ? [room.imageUrl] : [],

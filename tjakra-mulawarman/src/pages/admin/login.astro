@@ -13,13 +13,13 @@ const errorParam = Astro.url.searchParams.get('error');
 <MainLayout title="Login Portal Pengelola — The Tjakra">
   <div class="flex min-h-screen items-center justify-center bg-ink p-4">
     <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-lux">
-      <div class="border-b border-gold/40 bg-ink px-8 py-8 text-white">
+      <div class="border-b border-gold/40 bg-ink px-6 py-6 text-white sm:px-8 sm:py-8">
         <p class="text-[10px] font-bold uppercase tracking-[0.32em] text-gold">The Tjakra · Semarang</p>
-        <h1 class="mt-2 font-display text-2xl font-medium tracking-tight">Portal Manajemen Pengelola</h1>
+        <h1 class="mt-2 font-display text-xl font-medium tracking-tight sm:text-2xl">Portal Manajemen Pengelola</h1>
         <p class="mt-1 text-xs text-stone-400">Rumah Kost Eksklusif The Tjakra · Rumah Kost Semarang</p>
       </div>
 
-      <form method="POST" action="/api/auth/login" class="space-y-5 p-8">
+      <form method="POST" action="/api/auth/login" class="space-y-4 p-6 sm:p-8">
         {errorParam === '1' && (
           <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
             Email atau kata sandi pengelola tidak valid.
@@ -41,7 +41,7 @@ const errorParam = Astro.url.searchParams.get('error');
             name="email"
             required
             placeholder="admin@tjakramulawarman.id"
-            class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
+            class="field-input"
           />
         </div>
 
@@ -49,14 +49,26 @@ const errorParam = Astro.url.searchParams.get('error');
           <label class="form-label" for="login-password">
             Kata Sandi
           </label>
-          <input
-            id="login-password"
-            type="password"
-            name="password"
-            required
-            placeholder="••••••••••••"
-            class="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
-          />
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              name="password"
+              required
+              placeholder="••••••••••••"
+              class="field-input py-2.5 pl-3.5 pr-20"
+            />
+            <button
+              type="button"
+              id="toggle-password"
+              aria-pressed="false"
+              aria-controls="login-password"
+              class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-3.5 py-2 text-[11px] font-bold text-gold-dark transition hover:bg-cream hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              Lihat
+            </button>
+          </div>
+          <p id="caps-hint" class="mt-1.5 hidden text-xs font-semibold text-amber-700" role="status">Caps Lock aktif — periksa kembali kata sandi Anda.</p>
         </div>
 
         <button
@@ -73,3 +85,23 @@ const errorParam = Astro.url.searchParams.get('error');
     </div>
   </div>
 </MainLayout>
+
+<script>
+  const passwordInput = document.getElementById('login-password') as HTMLInputElement | null;
+  const toggleBtn = document.getElementById('toggle-password') as HTMLButtonElement | null;
+  toggleBtn?.addEventListener('click', () => {
+    if (!passwordInput) return;
+    const show = passwordInput.type === 'password';
+    passwordInput.type = show ? 'text' : 'password';
+    toggleBtn.textContent = show ? 'Sembunyikan' : 'Lihat';
+    toggleBtn.setAttribute('aria-pressed', String(show));
+    passwordInput.focus();
+  });
+
+  const capsHint = document.getElementById('caps-hint');
+  passwordInput?.addEventListener('keyup', (e) => {
+    const capsOn = typeof e.getModifierState === 'function' && e.getModifierState('CapsLock');
+    capsHint?.classList.toggle('hidden', !capsOn);
+  });
+  passwordInput?.addEventListener('blur', () => capsHint?.classList.add('hidden'));
+</script>

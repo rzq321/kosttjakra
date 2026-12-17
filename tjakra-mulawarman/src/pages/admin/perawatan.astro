@@ -1,8 +1,10 @@
 ---
 import MainLayout from '../../layouts/MainLayout.astro';
 import AdminShell from '../../components/AdminShell.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
 import { prisma } from '../../lib/prisma';
 import { getAdminSession } from '../../lib/auth';
+import { relativeID } from '../../lib/format';
 
 const session = getAdminSession(Astro.cookies);
 if (!session) {
@@ -40,14 +42,20 @@ const PILL_BASE =
     }
 
     <section>
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p class="flex items-center gap-3 eyebrow text-gold-dark">
-            <span class="h-px w-8 bg-gold" /> Perawatan
-          </p>
-          <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Tiket perawatan kamar</h2>
+      <PageHeader eyebrow="Perawatan" title="Tiket perawatan kamar" description="Tiket yang belum selesai diurutkan teratas oleh sistem — tandai selesai setelah perbaikan terverifikasi.">
+        <p id="ticket-count" class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-500 shadow-sm">{tickets.length} tiket · {openTickets} belum selesai</p>
+      </PageHeader>
+
+      <div class="mt-6 flex flex-col gap-4">
+        <div class="relative max-w-xl">
+          <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="ticket-search" type="search" placeholder="Cari judul, kamar, atau tipe kamar…" class="w-full rounded-full border border-sand bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" aria-label="Cari tiket perawatan" />
         </div>
-        <p id="ticket-count" class="text-sm text-stone-500">{tickets.length} tiket · {openTickets} belum selesai</p>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Filter status perawatan">
+          <button type="button" data-ticket-filter="" class="ticket-filter-chip rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition active:scale-[0.97] hover:bg-pine-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Semua ({tickets.length})</button>
+          <button type="button" data-ticket-filter="OPEN" class="ticket-filter-chip rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Belum Selesai ({openTickets})</button>
+          <button type="button" data-ticket-filter="DONE" class="ticket-filter-chip rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Selesai ({tickets.length - openTickets})</button>
+        </div>
       </div>
 
       <div class="mt-6 space-y-3">
@@ -58,12 +66,12 @@ const PILL_BASE =
         )}
         {
           tickets.map((t) => (
-            <div data-ticket-card class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-sand bg-white px-5 py-4 shadow-card">
-              <div>
+            <div data-ticket-card data-resolved={String(t.isResolved)} data-search={`${t.title} ${t.description ?? ''} ${t.room.roomNumber} ${t.room.type}`.toLowerCase()} class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-sand bg-white px-5 py-4 shadow-card">
+              <div class="min-w-0">
                 <p class="font-semibold tracking-tight text-ink">{t.title}</p>
                 {t.description && <p class="mt-0.5 text-sm text-stone-600">{t.description}</p>}
                 <p class="mt-0.5 text-xs text-stone-500">
-                  Kamar {t.room.roomNumber} · {t.room.type} · {new Date(t.createdAt).toLocaleDateString('id-ID')}
+                  Kamar {t.room.roomNumber} · {t.room.type} · {new Date(t.createdAt).toLocaleDateString('id-ID')} · {relativeID(t.createdAt)}
                 </p>
               </div>
               <div class="flex items-center gap-3">
@@ -83,6 +91,7 @@ const PILL_BASE =
             </div>
           ))
         }
+        <p id="ticket-empty" class="hidden rounded-2xl border border-sand bg-white p-8 text-center text-sm text-stone-500 shadow-card">Tidak ada tiket yang sesuai dengan pencarian/filter ini.</p>
       </div>
     </section>
   </AdminShell>
@@ -104,6 +113,39 @@ const PILL_BASE =
     el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-current"></span>${meta.label}`;
   }
 
+  let activeTicketFilter = '';
+  function applyTicketFilter() {
+    const keyword = (document.getElementById('ticket-search') as HTMLInputElement | null)?.value.toLowerCase().trim() || '';
+    let visible = 0;
+    document.querySelectorAll<HTMLElement>('[data-ticket-card]').forEach((card) => {
+      const done = card.dataset.resolved === 'true';
+      const matchesStatus = activeTicketFilter === '' || (activeTicketFilter === 'DONE' ? done : !done);
+      const match = matchesStatus && (keyword === '' || (card.dataset.search || '').includes(keyword));
+      card.classList.toggle('hidden', !match);
+      if (match) visible++;
+    });
+    const total = document.querySelectorAll('[data-ticket-card]').length;
+    document.getElementById('ticket-empty')?.classList.toggle('hidden', !(total > 0 && visible === 0));
+    const countEl = document.getElementById('ticket-count');
+    const openCount = [...document.querySelectorAll<HTMLElement>('[data-ticket-card]')].filter((c) => c.dataset.resolved !== 'true').length;
+    if (countEl) countEl.textContent = `${total} tiket · ${openCount} belum selesai`;
+  }
+  document.getElementById('ticket-search')?.addEventListener('input', applyTicketFilter);
+  document.querySelectorAll('[data-ticket-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      activeTicketFilter = (chip as HTMLElement).dataset.ticketFilter || '';
+      document.querySelectorAll('[data-ticket-filter]').forEach((c) => {
+        const active = c === chip;
+        c.classList.toggle('bg-ink', active);
+        c.classList.toggle('text-white', active);
+        c.classList.toggle('border-sand', !active);
+        c.classList.toggle('bg-white', !active);
+        c.classList.toggle('text-stone-700', !active);
+      });
+      applyTicketFilter();
+    });
+  });
+
   document.querySelectorAll('.ticket-toggle-btn').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
       const el = e.currentTarget as HTMLButtonElement;
@@ -121,14 +163,11 @@ const PILL_BASE =
         if (!res.ok) throw new Error(data.error || 'Gagal memperbarui tiket perawatan.');
 
         const card = el.closest('[data-ticket-card]');
+        if (card instanceof HTMLElement) card.dataset.resolved = String(next);
         setPill(card?.querySelector('[data-ticket-pill]') ?? null, String(next), TICKET_PILL);
         el.dataset.resolved = String(next);
         el.textContent = next ? 'Tandai Belum Selesai' : 'Tandai Selesai';
-        const ticketCountEl = document.getElementById('ticket-count');
-        if (ticketCountEl) {
-          const allBtns = [...document.querySelectorAll('.ticket-toggle-btn')];
-          ticketCountEl.textContent = `${allBtns.length} tiket · ${allBtns.filter((b) => (b as HTMLButtonElement).dataset.resolved !== 'true').length} belum selesai`;
-        }
+        applyTicketFilter();
         toast(next ? 'Tiket perawatan ditandai selesai.' : 'Tiket perawatan ditandai belum selesai.');
       } catch (err: any) {
         toast(err?.message || 'Gagal memperbarui tiket perawatan.', false);

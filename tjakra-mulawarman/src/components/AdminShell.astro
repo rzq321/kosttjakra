@@ -1,6 +1,7 @@
 ---
 import { prisma } from '../lib/prisma';
 import { getAdminSession } from '../lib/auth';
+import { initialsOf } from '../lib/format';
 
 const session = getAdminSession(Astro.cookies);
 const pathname = Astro.url.pathname;
@@ -24,47 +25,75 @@ try {
   // Badge bersifat dekoratif — abaikan bila database belum siap.
 }
 
-const ADMIN_NAV = [
+const totalAttention =
+  pendingCount + uncontactedVisits + openTickets + unverifiedProperties + newInvestorLeads + pendingSewaBookings;
+
+interface NavItem {
+  group: string;
+  label: string;
+  href: string;
+  desc: string;
+  badge: number;
+  icon: string;
+}
+
+const ADMIN_NAV: NavItem[] = [
   {
+    group: 'Utama',
     label: 'Ringkasan',
     href: '/admin',
+    desc: 'Dashboard okupansi, pendapatan, dan antrean tugas',
     badge: 0,
     icon: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
   },
   {
+    group: 'Utama',
     label: 'Kamar',
     href: '/admin/kamar',
+    desc: 'Status, harga, foto, dan detail kamar The Tjakra',
     badge: 0,
     icon: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
   },
   {
+    group: 'Utama',
     label: 'Reservasi',
     href: '/admin/reservasi',
+    desc: 'Booking langsung: approve DP, check-in, batalkan',
     badge: pendingCount,
     icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
   },
   {
+    group: 'Operasional',
     label: 'Jadwal Survei',
     href: '/admin/survei',
+    desc: 'Permintaan kunjungan lokasi dari website publik',
     badge: uncontactedVisits,
     icon: '<path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/>',
   },
   {
+    group: 'Operasional',
     label: 'Perawatan',
     href: '/admin/perawatan',
+    desc: 'Tiket perawatan dan perbaikan kamar penghuni',
     badge: openTickets,
-    icon: '<path d="M14.7 6.3a4.5 4.5 0 0 0 0 6.4L8 19.4a2.1 2.1 0 0 1-3-3l5.7-5.7a4.5 4.5 0 0 1 6.4 0zM14.7 6.3l3-3a4.5 4.5 0 0 1 6.4 6.4l-3 3"/>' ,
+    icon: '<path d="M14.7 6.3a4.5 4.5 0 0 0 6.4 4.5l-1.4 1.4-2.9-2.9L14.7 6.3Z"/><path d="m14.7 6.3 3-3a4.5 4.5 0 0 1 6.4 6.4l-3 3"/><path d="M9.9 10.1 4.5 15.5a2.1 2.1 0 0 0 3 3l5.4-5.4"/>' ,
   },
   {
+    group: 'Bisnis',
     label: 'Marketplace',
     href: '/admin/marketplace',
+    desc: 'Verifikasi properti /sewa, investor leads /investasi, booking sewa',
     badge: unverifiedProperties + newInvestorLeads + pendingSewaBookings,
     icon: '<path d="M3 9l1.4-4.5h15.2L21 9M3 9v11h18V9M3 9h18M9.5 20v-5.5h5V20"/>',
   },
 ];
 
+const NAV_GROUPS = [...new Set(ADMIN_NAV.map((item) => item.group))];
+
 const isActive = (href: string) =>
   href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
+
+const activeItem = ADMIN_NAV.find((item) => isActive(item.href)) ?? ADMIN_NAV[0];
 
 const todayLabel = new Date().toLocaleDateString('id-ID', {
   weekday: 'long',
@@ -77,81 +106,112 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
 <div class="min-h-screen bg-ivory">
   <!-- Sidebar desktop -->
   <aside class="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col bg-ink text-white lg:flex">
-    <div class="px-6 pb-6 pt-7">
-      <p class="text-[10px] font-bold uppercase tracking-[0.32em] text-gold">The Tjakra · Semarang</p>
-      <p class="mt-1.5 font-display text-[26px] font-medium leading-tight tracking-tight">Panel Pengelola</p>
-      <p class="mt-0.5 text-xs text-stone-400">Rumah Kost Eksklusif Semarang</p>
+    <div class="flex items-center gap-3 px-6 pb-5 pt-6">
+      <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold font-display text-xl font-semibold text-ink shadow-card" aria-hidden="true">T</span>
+      <div class="min-w-0">
+        <p class="text-[9px] font-bold uppercase tracking-[0.3em] text-gold">The Tjakra · Semarang</p>
+        <p class="truncate font-display text-lg font-medium leading-tight tracking-tight">Panel Pengelola</p>
+      </div>
     </div>
 
-    <nav class="flex-1 space-y-1.5 overflow-y-auto px-4 py-6" aria-label="Navigasi panel">
+    <div class="px-4 pb-2">
+      <button
+        type="button"
+        id="quick-jump-open"
+        class="flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-left text-sm text-stone-400 transition hover:border-gold/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        aria-haspopup="listbox"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="flex-1 text-[13px]">Lompat ke halaman…</span>
+        <kbd class="rounded border border-white/15 bg-ink px-1.5 py-0.5 text-[10px] font-bold text-stone-300">Ctrl K</kbd>
+      </button>
+    </div>
+
+    <nav class="thin-scroll flex-1 space-y-5 overflow-y-auto px-4 py-4" aria-label="Navigasi panel">
       {
-        ADMIN_NAV.map((item) => (
-          <a
-            href={item.href}
-            aria-current={isActive(item.href) ? 'page' : undefined}
-            class:list={[
-              'group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
-              isActive(item.href)
-                ? 'bg-gold text-ink shadow-card'
-                : 'text-stone-300 hover:bg-white/5 hover:text-white',
-            ]}
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
-              <Fragment set:html={item.icon} />
-            </svg>
-            <span class="flex-1">{item.label}</span>
-            {item.badge > 0 && (
-              <span
-                class:list={[
-                  'rounded-full px-2 py-0.5 text-[10px] font-extrabold leading-none',
-                  isActive(item.href) ? 'bg-ink text-gold-light' : 'bg-gold text-ink',
-                ]}
-              >
-                {item.badge}
-              </span>
-            )}
-          </a>
+        NAV_GROUPS.map((group) => (
+          <div>
+            <p class="px-3.5 pb-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-stone-500">{group}</p>
+            <div class="space-y-1">
+              {ADMIN_NAV.filter((item) => item.group === group).map((item) => (
+                <a
+                  href={item.href}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                  title={item.desc}
+                  class:list={[
+                    'group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
+                    isActive(item.href)
+                      ? 'bg-gold text-ink shadow-card'
+                      : 'text-stone-300 hover:bg-white/5 hover:text-white',
+                  ]}
+                >
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+                    <Fragment set:html={item.icon} />
+                  </svg>
+                  <span class="flex-1">{item.label}</span>
+                  {item.badge > 0 && (
+                    <span
+                      class:list={[
+                        'min-w-6 rounded-full px-2 py-0.5 text-center text-[10px] font-extrabold leading-none',
+                        isActive(item.href) ? 'bg-ink text-gold-light' : 'bg-gold text-ink',
+                      ]}
+                      aria-label={`${item.badge} menunggu tindak lanjut`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
         ))
       }
     </nav>
 
-    <div class="px-5 py-5">
-      <p class="flex items-center gap-2 text-xs font-semibold text-stone-300">
-        <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-        Tersinkron dengan website publik
-      </p>
-      <p class="mt-1 text-[11px] leading-relaxed text-stone-500">Perubahan kamar &amp; reservasi langsung tampil di website.</p>
-      <p class="mt-4 truncate text-xs text-stone-400">{session?.email}</p>
-      <div class="mt-3 space-y-2">
-        <a
-          href="/"
-          class="block rounded-full border border-white/20 px-4 py-2 text-center text-xs font-bold tracking-wide transition hover:border-gold hover:text-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-        >
-          Halaman Penyewa →
-        </a>
-        <a
-          href="/sewa"
-          class="mt-2 block rounded-full border border-white/20 px-4 py-2 text-center text-xs font-bold tracking-wide transition hover:border-gold hover:text-gold-light active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-        >
-          Marketplace Sewa →
-        </a>
-        <a
-          href="/investasi"
-          class="mt-2 block rounded-full border border-gold/60 px-4 py-2 text-center text-xs font-bold tracking-wide text-gold-light transition hover:bg-gold hover:text-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-        >
-          Halaman Investasi →
-        </a>
-        <form method="POST" action="/api/auth/logout">
-          <button
-            type="submit"
-            class="btn btn-gold btn-sm w-full"
-          >
-            Keluar
-          </button>
-        </form>
+    <div class="border-t border-white/10 px-5 py-4">
+      <div class="flex items-center gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-extrabold text-gold-light ring-1 ring-gold/40" aria-hidden="true">
+          {initialsOf(session?.email)}
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="flex items-center gap-1.5 text-[13px] font-bold text-white">
+            <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" /> Pengelola
+          </p>
+          <p class="truncate text-[11px] text-stone-400" title={session?.email}>{session?.email ?? '—'}</p>
+        </div>
       </div>
+      <p class="mt-2.5 text-[11px] leading-relaxed text-stone-500">Tersinkron dengan website publik — perubahan tampil langsung.</p>
+
+      <div class="mt-3 grid grid-cols-3 gap-1.5" role="group" aria-label="Portal publik">
+        <a href="/" class="rounded-lg border border-white/15 px-2 py-2 text-center text-[11px] font-bold text-stone-200 transition hover:border-gold hover:text-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Publik</a>
+        <a href="/sewa" class="rounded-lg border border-white/15 px-2 py-2 text-center text-[11px] font-bold text-stone-200 transition hover:border-gold hover:text-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">/sewa</a>
+        <a href="/investasi" class="rounded-lg border border-gold/50 px-2 py-2 text-center text-[11px] font-bold text-gold-light transition hover:bg-gold hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Investasi</a>
+      </div>
+
+      <form method="POST" action="/api/auth/logout" class="mt-2.5">
+        <button type="submit" class="btn btn-gold btn-sm w-full">Keluar</button>
+      </form>
     </div>
   </aside>
+
+  <!-- Quick-jump palette -->
+  <div id="quick-jump-modal" class="fixed inset-0 z-[90] hidden items-start justify-center bg-ink/60 p-4 pt-[10vh] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Lompat ke halaman panel">
+    <div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-lux">
+      <div class="flex items-center gap-3 border-b border-sand px-5 py-4">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="shrink-0 text-stone-400" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input
+          id="quick-jump-input"
+          type="text"
+          placeholder="Cari halaman… mis. reservasi, survei, marketplace"
+          class="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-stone-400 focus:outline-none"
+          autocomplete="off"
+        />
+        <kbd class="rounded border border-sand bg-cream px-1.5 py-0.5 text-[10px] font-bold text-stone-500">ESC</kbd>
+      </div>
+      <ul id="quick-jump-results" class="max-h-[50vh] overflow-y-auto p-2" role="listbox" aria-label="Hasil pencarian halaman"></ul>
+      <p class="border-t border-sand bg-cream/60 px-5 py-2.5 text-[11px] text-stone-500">Gunakan ↑ ↓ untuk memilih, Enter untuk membuka.</p>
+    </div>
+  </div>
 
   <!-- Topbar mobile -->
   <header class="sticky top-0 z-40 bg-ink text-white shadow-lux lg:hidden">
@@ -161,13 +221,18 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
         <p class="text-[11px] text-stone-400">The Tjakra · Rumah Kost Semarang</p>
       </div>
       <div class="flex items-center gap-2">
+        {totalAttention > 0 && (
+          <span class="rounded-full bg-gold px-2.5 py-1 text-[11px] font-extrabold text-ink" aria-label={`${totalAttention} tugas menunggu`}>
+            {totalAttention} tugas
+          </span>
+        )}
         <a href="/" class="rounded-full border border-white/25 px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:border-gold hover:text-gold-light active:scale-[0.98]">Publik →</a>
         <form method="POST" action="/api/auth/logout">
           <button type="submit" class="btn btn-gold btn-sm">Keluar</button>
         </form>
       </div>
     </div>
-    <nav class="flex gap-1 overflow-x-auto px-3 py-2.5" aria-label="Navigasi panel seluler">
+    <nav class="thin-scroll flex gap-1 overflow-x-auto px-3 py-2.5" aria-label="Navigasi panel seluler">
       {
         ADMIN_NAV.map((item) => (
           <a
@@ -192,23 +257,57 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
 
   <!-- Konten -->
   <div class="min-w-0 lg:pl-[264px]">
-    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+    <!-- Topbar desktop -->
+    <div class="sticky top-0 z-30 hidden border-b border-sand bg-ivory/90 backdrop-blur lg:block">
+      <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3 lg:px-10">
+        <nav class="flex min-w-0 items-center gap-2 text-sm" aria-label="Breadcrumb">
+          <span class="font-semibold text-stone-400">Panel Pengelola</span>
+          <span class="text-stone-300" aria-hidden="true">/</span>
+          <span class="truncate font-bold text-ink" aria-current="page">{activeItem.label}</span>
+        </nav>
+        <div class="flex items-center gap-3">
+          {totalAttention > 0 ? (
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-600/25">
+              <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+              {totalAttention} tugas menunggu tindak lanjut
+            </span>
+          ) : (
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/25">
+              <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+              Semua antrean bersih
+            </span>
+          )}
+          <button
+            type="button"
+            class="quick-jump-trigger inline-flex items-center gap-2 rounded-full border border-sand bg-white px-3.5 py-2 text-xs font-bold text-stone-600 shadow-sm transition hover:border-gold-dark hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            Lompat ke…
+            <kbd class="rounded border border-sand bg-cream px-1 py-0.5 text-[9px] font-bold text-stone-500">Ctrl K</kbd>
+          </button>
+          <span class="hidden text-xs font-medium text-stone-500 xl:block">{todayLabel}</span>
+        </div>
+      </div>
+    </div>
+
+    <main class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <slot />
     </main>
     <footer>
       <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs text-stone-500 sm:px-6 lg:px-10">
         <p>The Tjakra — Panel Pengelola · Rumah Kost Semarang</p>
-        <p>{todayLabel}</p>
+        <p class="lg:hidden">{todayLabel}</p>
+        <p class="hidden lg:block">Perubahan status &amp; harga langsung tampil di website publik.</p>
       </div>
     </footer>
   </div>
 </div>
 
 <!-- Toast -->
-<div id="toast-box" class="pointer-events-none fixed bottom-5 right-5 z-[70] space-y-2"></div>
+<div id="toast-box" class="pointer-events-none fixed bottom-5 right-5 z-[70] space-y-2" role="status" aria-live="polite"></div>
 
 <!-- Confirm Modal -->
-<div id="confirm-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm">
+<div id="confirm-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
   <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-lux">
     <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Konfirmasi</p>
     <h3 id="confirm-title" class="mt-1.5 font-display text-xl font-medium tracking-tight text-ink">Ubah status?</h3>
@@ -217,7 +316,7 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
       <button
         type="button"
         id="confirm-no"
-        class="rounded-full border border-sand px-5 py-2.5 text-sm font-bold text-stone-600 transition hover:border-stone-400 hover:text-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        class="min-h-[44px] rounded-full border border-sand px-5 py-2.5 text-sm font-bold text-stone-600 transition hover:border-stone-400 hover:text-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
       >
         Batal
       </button>
@@ -232,6 +331,92 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
   </div>
 </div>
 
+<script define:vars={{ navItems: ADMIN_NAV.map((i) => ({ label: i.label, href: i.href, desc: i.desc, group: i.group, badge: i.badge })) }}>
+  const jumpModal = document.getElementById('quick-jump-modal');
+  const jumpInput = document.getElementById('quick-jump-input');
+  const jumpResults = document.getElementById('quick-jump-results');
+  let jumpIndex = 0;
+  let jumpFiltered = navItems;
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  function renderJumpResults() {
+    if (!jumpResults) return;
+    jumpFiltered = navItems.filter((item) => {
+      const q = (jumpInput?.value || '').toLowerCase().trim();
+      return !q || `${item.label} ${item.desc} ${item.group}`.toLowerCase().includes(q);
+    });
+    if (jumpIndex >= jumpFiltered.length) jumpIndex = Math.max(0, jumpFiltered.length - 1);
+    jumpResults.innerHTML =
+      jumpFiltered.length === 0
+        ? '<li class="px-3 py-6 text-center text-sm text-stone-500">Tidak ada halaman yang cocok.</li>'
+        : jumpFiltered
+            .map((item, i) => `
+              <li>
+                <button type="button" role="option" aria-selected="${i === jumpIndex}" data-href="${escapeHtml(item.href)}"
+                  class="jump-item flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${i === jumpIndex ? 'bg-cream ring-1 ring-gold/50' : 'hover:bg-cream/70'}">
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-bold text-ink">${escapeHtml(item.label)} <span class="ml-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">${escapeHtml(item.group)}</span></span>
+                    <span class="block truncate text-xs text-stone-500">${escapeHtml(item.desc)}</span>
+                  </span>
+                  ${item.badge > 0 ? `<span class="rounded-full bg-gold px-2 py-0.5 text-[10px] font-extrabold text-ink">${item.badge}</span>` : ''}
+                </button>
+              </li>`)
+            .join('');
+    jumpResults.querySelectorAll('.jump-item').forEach((btn, i) => {
+      btn.addEventListener('click', () => {
+        window.location.href = btn.getAttribute('data-href') || '/admin';
+      });
+      btn.addEventListener('mouseenter', () => {
+        jumpIndex = i;
+        renderJumpResults();
+      });
+    });
+  }
+
+  function openJump() {
+    if (!jumpModal) return;
+    jumpModal.classList.remove('hidden');
+    jumpModal.classList.add('flex');
+    if (jumpInput) { jumpInput.value = ''; jumpInput.focus(); }
+    jumpIndex = 0;
+    renderJumpResults();
+  }
+  function closeJump() {
+    jumpModal?.classList.add('hidden');
+    jumpModal?.classList.remove('flex');
+  }
+
+  document.getElementById('quick-jump-open')?.addEventListener('click', openJump);
+  document.querySelectorAll('.quick-jump-trigger').forEach((btn) => btn.addEventListener('click', openJump));
+  jumpInput?.addEventListener('input', () => { jumpIndex = 0; renderJumpResults(); });
+  jumpInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (jumpFiltered.length === 0) return;
+      jumpIndex = e.key === 'ArrowDown'
+        ? Math.min(jumpFiltered.length - 1, jumpIndex + 1)
+        : Math.max(0, jumpIndex - 1);
+      renderJumpResults();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = jumpFiltered[jumpIndex];
+      if (target) window.location.href = target.href;
+    }
+  });
+  jumpModal?.addEventListener('click', (e) => { if (e.target === jumpModal) closeJump(); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openJump();
+    } else if (e.key === 'Escape') {
+      closeJump();
+    }
+  });
+</script>
+
 <script is:inline>
   window.__adminToast = function (message, ok) {
     if (ok === undefined) ok = true;
@@ -239,9 +424,16 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
     if (!box) return;
     var el = document.createElement('div');
     el.className =
-      'pointer-events-auto max-w-sm translate-y-2 rounded-xl border px-4 py-3 text-sm font-semibold opacity-0 shadow-lux transition duration-300 ' +
+      'pointer-events-auto flex max-w-sm translate-y-2 items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold opacity-0 shadow-lux transition duration-300 ' +
       (ok ? 'border-gold/40 bg-ink text-white' : 'border-red-300 bg-red-700 text-white');
-    el.textContent = message;
+    var icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.className = 'mt-0.5 shrink-0 font-extrabold ' + (ok ? 'text-gold-light' : 'text-white');
+    icon.textContent = ok ? '✓' : '!';
+    var text = document.createElement('span');
+    text.textContent = message;
+    el.appendChild(icon);
+    el.appendChild(text);
     box.appendChild(el);
     requestAnimationFrame(function () {
       el.classList.remove('opacity-0', 'translate-y-2');
@@ -256,13 +448,16 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
 
   var confirmModal = document.getElementById('confirm-modal');
   var confirmResolve = null;
+  var lastConfirmFocus = null;
   window.__adminConfirm = function (title, desc) {
     var t = document.getElementById('confirm-title');
     var d = document.getElementById('confirm-desc');
     if (t) t.textContent = title;
     if (d) d.textContent = desc;
+    lastConfirmFocus = document.activeElement;
     confirmModal.classList.remove('hidden');
     confirmModal.classList.add('flex');
+    document.getElementById('confirm-no')?.focus();
     return new Promise(function (resolve) {
       confirmResolve = resolve;
     });
@@ -270,6 +465,7 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
   function closeConfirm(value) {
     confirmModal.classList.add('hidden');
     confirmModal.classList.remove('flex');
+    if (lastConfirmFocus && typeof lastConfirmFocus.focus === 'function') lastConfirmFocus.focus();
     if (confirmResolve) confirmResolve(value);
     confirmResolve = null;
   }

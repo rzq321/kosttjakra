@@ -24,6 +24,7 @@ interface Props {
 const { property } = Astro.props;
 const rooms = property.rooms ?? [];
 const minPrice = rooms.length ? Math.min(...rooms.map((r) => r.priceMonthly)) : null;
+const maxPrice = rooms.length ? Math.max(...rooms.map((r) => r.priceMonthly)) : null;
 const availableCount = rooms.filter((r) => r.availabilityStatus === 'AVAILABLE').length;
 const cover = rooms.flatMap((r) => r.images)[0] ?? null;
 const dist = property.distanceToCampusKm != null ? Number(property.distanceToCampusKm) : null;
@@ -35,39 +36,39 @@ const CATEGORY_LABEL: Record<string, string> = { PUTRA: 'Putra', PUTRI: 'Putri',
   href={`/sewa/${property.slug}`}
   class="group flex flex-col overflow-hidden rounded-3xl border border-sand bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-lux"
 >
-  <div class="relative h-44 bg-pine">
+  <div class="relative h-32 bg-pine">
     {
       cover ? (
         <img src={cover} alt={property.name} class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy" />
       ) : (
-        <div class="flex h-full w-full items-center justify-center font-display text-5xl text-gold-light/60">
+        <div class="flex h-full w-full items-center justify-center font-display text-lg text-gold-light/60">
           {property.name.charAt(0)}
         </div>
       )
     }
-    <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
-      <span class="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-ink">
-        Kos {CATEGORY_LABEL[property.kostCategory] ?? property.kostCategory}
-      </span>
-      {
-        property.sourceType === 'INTERNAL_TJAKRA' ? (
-          <span class="rounded-full bg-gold px-2.5 py-1 text-[11px] font-bold text-ink">The Tjakra Mulawarman</span>
-        ) : (
-          <span class="rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-bold text-white">Terverifikasi</span>
-        )
-      }
-    </div>
-    {
-      dist != null && (
-        <span class="absolute bottom-3 right-3 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] font-bold text-white">
-          {dist.toLocaleString('id-ID')} km ke UNDIP
+    <div class="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+      <div class="flex min-w-0 flex-wrap gap-1">
+        <span class="rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-ink">
+          Kos {CATEGORY_LABEL[property.kostCategory] ?? property.kostCategory}
         </span>
-      )
-    }
+        {
+          property.sourceType === 'INTERNAL_TJAKRA' ? (
+            <span class="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-ink">The Tjakra Mulawarman</span>
+          ) : (
+            <span class="rounded-full bg-ink/85 px-2 py-0.5 text-[10px] font-bold text-white">Terverifikasi</span>
+          )
+        }
+      </div>
+      {dist != null && (
+        <span class="shrink-0 rounded-full bg-ink/80 px-2 py-0.5 text-[10px] font-bold text-white">
+          {dist.toLocaleString('id-ID')} km
+        </span>
+      )}
+    </div>
   </div>
-  <div class="flex flex-1 flex-col p-5">
-    <h3 class="font-display text-lg font-semibold text-ink group-hover:text-gold-dark">{property.name}</h3>
-    <p class="mt-1 text-[13px] text-stone-500">
+  <div class="flex flex-1 flex-col p-4">
+    <h3 class="font-display text-base font-semibold text-ink group-hover:text-gold-dark">{property.name}</h3>
+    <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-500">
       {[property.address, property.district].filter(Boolean).join(' · ')}
     </p>
     {
@@ -76,23 +77,30 @@ const CATEGORY_LABEL: Record<string, string> = { PUTRA: 'Putra', PUTRI: 'Putri',
           {property.generalFacilities.slice(0, 3).map((f) => (
             <span class="rounded-full bg-cream px-2 py-0.5 text-[11px] font-semibold text-stone-600">{f}</span>
           ))}
+          {property.generalFacilities.length > 3 && (
+            <span class="rounded-full bg-cream px-2 py-0.5 text-[11px] font-semibold text-gold-dark">+{property.generalFacilities.length - 3} lainnya</span>
+          )}
         </div>
       )
     }
-    <div class="mt-auto flex items-end justify-between pt-4">
+    <div class="mt-auto flex items-end justify-between pt-3">
       <div>
         {
           minPrice != null ? (
-            <p class="text-[15px] font-extrabold text-ink">
-              Mulai {formatIDRShort(minPrice)}<span class="text-xs font-semibold text-stone-500">/bulan</span>
+            <p class="text-[13px] font-extrabold text-ink">
+              Mulai {formatIDRShort(minPrice)}
+              {maxPrice != null && maxPrice > minPrice ? <span class="text-xs font-semibold text-stone-400"> – {formatIDRShort(maxPrice)}</span> : null}
+              <span class="text-xs font-semibold text-stone-500">/bulan</span>
             </p>
           ) : (
-            <p class="text-[13px] font-semibold text-stone-500">Harga menyusul</p>
+            <p class="text-xs font-semibold text-stone-500">Harga menyusul</p>
           )
         }
-        <p class="text-[11px] font-semibold text-emerald-700">{availableCount} kamar tersedia</p>
+        <p class:list={['text-[11px] font-semibold', availableCount > 0 ? 'text-emerald-700' : 'text-stone-400']}>
+          {availableCount > 0 ? `${availableCount} dari ${rooms.length} kamar tersedia` : `Seluruh ${rooms.length} kamar terisi`}
+        </p>
       </div>
-      <span class="text-[13px] font-bold text-gold-dark">Lihat Detail →</span>
+      <span class="text-xs font-bold text-gold-dark">Lihat Detail →</span>
     </div>
   </div>
 </a>

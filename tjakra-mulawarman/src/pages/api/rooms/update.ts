@@ -76,6 +76,7 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
     if (body.type !== undefined) data.type = String(body.type).trim();
     if (body.sizeSqm !== undefined) data.sizeSqm = Number(body.sizeSqm);
     if (body.description !== undefined) data.description = body.description ? String(body.description) : null;
+    if (body.location !== undefined) data.location = String(body.location || '').trim() || null;
     if (body.facilities !== undefined) {
       data.facilities = Array.isArray(body.facilities)
         ? body.facilities.map((s: unknown) => String(s).trim()).filter(Boolean)

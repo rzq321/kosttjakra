@@ -11,27 +11,27 @@ const NAVIGASI = [
 ];
 
 const inputClasses =
-  'w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink transition placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
+  'w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs text-ink transition placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
 const labelClasses = 'form-label';
 ---
 
 <!-- CTA / JADWAL SURVEI -->
-<section id="survei" class="scroll-mt-20 py-16 sm:py-28">
-  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-    <div class="grid items-start gap-12 lg:grid-cols-12">
+<section id="survei" class="scroll-mt-20 py-6 sm:py-10">
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <div class="grid items-start gap-8 lg:grid-cols-12">
       <div class="lg:col-span-6" data-reveal>
         <p class="flex items-center gap-3 eyebrow text-gold-dark">
            Kunjungi Kami
         </p>
-        <h2 class="mt-4 font-display text-4xl font-medium leading-tight tracking-tight sm:text-5xl">
+        <h2 class="mt-4 font-display text-h1 font-medium">
           Kenalan lebih jauh dengan The Tjakra.
         </h2>
-        <p class="mt-5 max-w-lg leading-relaxed text-stone-600">
+        <p class="mt-4 max-w-lg text-xs leading-relaxed text-stone-600">
           Lihat langsung kamar kostnya, rasakan suasananya, lalu putuskan dengan tenang.
           Tim pengelola The Tjakra akan mendampingi kunjungan Anda ke lokasi.
         </p>
 
-        <ul class="mt-8 grid max-w-lg gap-4 text-sm sm:grid-cols-2">
+        <ul class="mt-6 grid max-w-lg gap-3 text-xs sm:grid-cols-2">
           <li class="flex items-start gap-3">
             <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-gold-dark">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4 14 12.6c-.3-.2-.7-.1-.9.2l-.7 1c-1.2-.7-2.3-1.8-3-3l1-.7c.3-.2.4-.6.2-.9L8.8 5.7c-.2-.3-.6-.4-.9-.2L6.3 6.6C5.6 7.2 5.3 8 5.5 8.9c.7 3.3 3.5 6.1 6.8 6.8.9.2 1.7-.1 2.3-.8l1.1-1.6c.2-.3.1-.7-.2-.9Z" opacity=".9"/></svg>
@@ -76,7 +76,7 @@ const labelClasses = 'form-label';
           </li>
         </ul>
 
-        <div class="mt-8 flex flex-wrap gap-2 pt-6">
+        <div class="mt-6 flex flex-wrap gap-1.5 pt-3">
           {['Pengelolaan On-Site', 'CCTV 24 Jam', 'Smart Door Lock', 'Bebas Banjir'].map((badge) => (
             <span class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-600">
               {badge} <span class="text-gold-dark">✓</span>
@@ -86,15 +86,15 @@ const labelClasses = 'form-label';
       </div>
 
       <div class="lg:col-span-6" data-reveal>
-        <div class="rounded-3xl border border-sand bg-white p-6 shadow-lux sm:p-9">
+        <div class="rounded-3xl border border-sand bg-white p-5 shadow-lux sm:p-7">
           <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Formulir Kunjungan</p>
-          <h3 class="mt-2 font-display text-2xl font-medium tracking-tight text-ink">Jadwalkan Survei Lokasi</h3>
-          <p class="mt-1.5 text-sm text-stone-500">
+          <h3 class="mt-2 font-display text-xl font-medium tracking-tight text-ink">Jadwalkan Survei Lokasi</h3>
+          <p class="mt-1.5 text-xs text-stone-500">
             Isi formulir berikut tim kami akan mengonfirmasi jadwal Anda lewat WhatsApp.
           </p>
 
-          <form id="visit-form" class="mt-6 space-y-4">
-            <div class="grid gap-4 sm:grid-cols-2">
+          <form id="visit-form" class="mt-5 space-y-3">
+            <div class="grid gap-2.5 sm:grid-cols-2">
               <div>
                 <label class={labelClasses} for="visit-name">Nama Lengkap</label>
                 <input id="visit-name" type="text" name="visitorName" required placeholder="Nama Anda" class={inputClasses} />
@@ -135,8 +135,8 @@ const labelClasses = 'form-label';
 
 <!-- FOOTER -->
 <footer class="relative overflow-hidden bg-ink text-stone-300">
-  <div class="mx-auto max-w-7xl px-4 pb-10 pt-20 sm:px-6 lg:px-8">
-    <div class="grid gap-12 lg:grid-cols-12">
+  <div class="mx-auto max-w-6xl px-4 pb-6 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+    <div class="grid gap-8 lg:grid-cols-12">
       <div class="space-y-5 lg:col-span-5">
         <a href="#beranda" class="flex items-center gap-3">
           <span class="leading-tight">
@@ -160,7 +160,7 @@ const labelClasses = 'form-label';
 
       <nav class="lg:col-span-2" aria-label="Navigasi footer">
         <h4 class="eyebrow text-gold">Navigasi</h4>
-        <ul class="mt-5 space-y-3 text-sm">
+        <ul class="mt-4 space-y-2.5 text-xs">
           {NAVIGASI.map((link) => (
             <li>
               <a href={link.href} class="text-stone-400 transition hover:text-white">{link.label}</a>
@@ -171,7 +171,7 @@ const labelClasses = 'form-label';
 
       <div class="lg:col-span-3">
         <h4 class="eyebrow text-gold">Layanan Resmi</h4>
-        <ul class="mt-5 space-y-3 text-sm text-stone-400">
+        <ul class="mt-4 space-y-2.5 text-xs text-stone-400">
           <li>
             <a href={WA_LINK} target="_blank" rel="noopener" class="transition hover:text-white">+62 817-7060-9164</a>
           </li>
@@ -186,11 +186,11 @@ const labelClasses = 'form-label';
       </div>
     </div>
 
-    <p aria-hidden="true" class="pointer-events-none mt-16 select-none text-center font-display text-[18vw] font-semibold leading-none tracking-[0.08em] text-white/[0.04] lg:text-[11rem]">
+    <p aria-hidden="true" class="pointer-events-none mt-8 select-none text-center font-display text-[18vw] font-semibold leading-none tracking-[0.08em] text-white/[0.04] lg:text-[11rem]">
       TJAKRA
     </p>
 
-    <div class="flex flex-col items-center justify-between gap-4 pt-7 text-xs text-stone-500 sm:flex-row">
+    <div class="flex flex-col items-center justify-between gap-3 pt-5 text-[11px] text-stone-500 sm:flex-row">
       <p>© 2026 The Tjakra Rumah Kost Semarang. All Rights Reserved.</p>
       <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
         <span>Kawasan Terkelola <span class="text-gold">✓</span></span>
@@ -205,6 +205,13 @@ const labelClasses = 'form-label';
   const visitForm = document.getElementById('visit-form') as HTMLFormElement;
   const feedback = document.getElementById('visit-feedback');
   const submitBtn = document.getElementById('visit-submit-btn') as HTMLButtonElement;
+
+  // Tanggal kunjungan tidak boleh di masa lalu
+  const visitDateInput = document.getElementById('visit-date') as HTMLInputElement | null;
+  if (visitDateInput) {
+    const today = new Date();
+    visitDateInput.min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  }
 
   visitForm?.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -1,6 +1,7 @@
 ---
 import MainLayout from '../../layouts/MainLayout.astro';
 import AdminShell from '../../components/AdminShell.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
 import { prisma } from '../../lib/prisma';
 import { getAdminSession } from '../../lib/auth';
 
@@ -23,6 +24,12 @@ try {
 }
 
 const formatIDR = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+const STATUS_COUNT: Record<string, number> = {
+  PENDING: bookings.filter((b) => b.status === 'PENDING').length,
+  CONFIRMED: bookings.filter((b) => b.status === 'CONFIRMED').length,
+  CHECKED_IN: bookings.filter((b) => b.status === 'CHECKED_IN').length,
+  CANCELLED: bookings.filter((b) => b.status === 'CANCELLED').length,
+};
 
 const ADMIN_WA_NUMBER = '6281770609164';
 const ADMIN_WA_DISPLAY = '+62 817-7060-9164';
@@ -53,10 +60,10 @@ const waReminderLink = (b: any) => {
 const PILL_BASE =
   'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1';
 const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = {
-  PENDING: { label: 'PENDING', classes: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
-  CONFIRMED: { label: 'CONFIRMED', classes: 'bg-sky-50 text-sky-700 ring-sky-600/25' },
-  CHECKED_IN: { label: 'CHECKED_IN', classes: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
-  CANCELLED: { label: 'CANCELLED', classes: 'bg-red-50 text-red-700 ring-red-600/25' },
+  PENDING: { label: 'Menunggu', classes: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
+  CONFIRMED: { label: 'Terkonfirmasi', classes: 'bg-sky-50 text-sky-700 ring-sky-600/25' },
+  CHECKED_IN: { label: 'Check-in', classes: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
+  CANCELLED: { label: 'Dibatalkan', classes: 'bg-red-50 text-red-700 ring-red-600/25' },
 };
 ---
 
@@ -71,15 +78,9 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
     }
 
     <section>
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p class="flex items-center gap-3 eyebrow text-gold-dark">
-            <span class="h-px w-8 bg-gold" /> Reservasi
-          </p>
-          <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Daftar reservasi &amp; penghuni</h2>
-        </div>
-        <p id="booking-count" class="text-sm text-stone-500">Menampilkan {bookings.length} reservasi</p>
-      </div>
+      <PageHeader eyebrow="Reservasi" title="Daftar reservasi & penghuni" description="Klik “Detail” pada baris untuk melihat catatan dan institusi penghuni tanpa meninggalkan tabel.">
+        <p id="booking-count" class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-500 shadow-sm">Menampilkan {bookings.length} reservasi</p>
+      </PageHeader>
 
       <div class="mt-6 flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-3">
@@ -102,11 +103,11 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
           </button>
         </div>
         <div class="flex flex-wrap gap-2" role="group" aria-label="Filter status reservasi">
-          <button type="button" data-booking-filter="" class="booking-filter-chip rounded-full bg-ink px-4 py-1.5 text-xs font-bold text-white transition active:scale-[0.97] hover:bg-pine-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Semua</button>
-          <button type="button" data-booking-filter="PENDING" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Pending</button>
-          <button type="button" data-booking-filter="CONFIRMED" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Confirmed</button>
-          <button type="button" data-booking-filter="CHECKED_IN" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Checked-In</button>
-          <button type="button" data-booking-filter="CANCELLED" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-1.5 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Cancelled</button>
+          <button type="button" data-booking-filter="" class="booking-filter-chip rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition active:scale-[0.97] hover:bg-pine-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Semua ({bookings.length})</button>
+          <button type="button" data-booking-filter="PENDING" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Menunggu ({STATUS_COUNT.PENDING})</button>
+          <button type="button" data-booking-filter="CONFIRMED" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Terkonfirmasi ({STATUS_COUNT.CONFIRMED})</button>
+          <button type="button" data-booking-filter="CHECKED_IN" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Check-in ({STATUS_COUNT.CHECKED_IN})</button>
+          <button type="button" data-booking-filter="CANCELLED" class="booking-filter-chip rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">Dibatalkan ({STATUS_COUNT.CANCELLED})</button>
         </div>
       </div>
 
@@ -133,6 +134,7 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
                 bookings.map((b) => {
                   const meta = BOOKING_STATUS_META[b.status] ?? BOOKING_STATUS_META.PENDING;
                   return (
+                    <>
                     <tr
                       data-booking-row
                       data-status={b.status}
@@ -170,7 +172,8 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
                           {meta.label}
                         </span>
                       </td>
-                      <td data-booking-actions class="whitespace-nowrap px-6 py-4 text-right">
+                      <td data-booking-actions class="px-6 py-4 text-right">
+                        <button type="button" data-booking-detail class="btn btn-outline btn-sm" aria-expanded="false">Detail</button>
                         {b.status !== 'CANCELLED' && (
                           <a
                             href={waReminderLink(b)}
@@ -182,18 +185,48 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
                           </a>
                         )}
                         {b.status === 'PENDING' && (
-                          <button data-id={b.id} data-action="CONFIRM" class="admin-action-btn btn btn-gold btn-sm ml-2">Approve DP</button>
+                          <button type="button" data-id={b.id} data-action="CONFIRM" class="admin-action-btn btn btn-gold btn-sm ml-2">Approve DP</button>
                         )}
                         {b.status === 'CONFIRMED' && (
-                          <button data-id={b.id} data-action="CHECK_IN" class="admin-action-btn btn btn-dark btn-sm ml-2">Check-In</button>
+                          <button type="button" data-id={b.id} data-action="CHECK_IN" class="admin-action-btn btn btn-dark btn-sm ml-2">Check-In</button>
                         )}
                         {(b.status === 'PENDING' || b.status === 'CONFIRMED') && (
-                          <button data-id={b.id} data-action="CANCEL" class="admin-action-btn btn btn-outline btn-sm ml-2">Batalkan</button>
+                          <button type="button" data-id={b.id} data-action="CANCEL" class="admin-action-btn btn btn-outline btn-sm ml-2">Batalkan</button>
                         )}
                         {b.status === 'CHECKED_IN' && <span class="ml-2 text-xs font-semibold text-emerald-700">Sudah check-in ✓</span>}
                         {b.status === 'CANCELLED' && <span class="text-xs text-stone-400">—</span>}
                       </td>
                     </tr>
+                    <tr data-booking-detail-row class="hidden bg-cream/60">
+                      <td colspan="6" class="px-6 py-4">
+                        <dl class="grid gap-3 text-sm sm:grid-cols-3">
+                          <div>
+                            <dt class="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Institusi / Kampus</dt>
+                            <dd class="mt-0.5 font-semibold text-ink">{b.institution || '—'}</dd>
+                          </div>
+                          <div>
+                            <dt class="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Kontak</dt>
+                            <dd class="mt-0.5 font-semibold text-ink">WA {b.tenantPhone}{b.tenantEmail ? <span class="block text-xs font-medium text-stone-500">{b.tenantEmail}</span> : null}</dd>
+                          </div>
+                          <div>
+                            <dt class="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Dibuat & Bukti Bayar</dt>
+                            <dd class="mt-0.5 font-semibold text-ink">
+                              {new Date(b.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                              {b.paymentProofUrl ? (
+                                <a href={b.paymentProofUrl} target="_blank" rel="noopener" class="ml-1 font-bold text-gold-dark underline">Lihat bukti</a>
+                              ) : (
+                                <span class="block text-xs font-medium text-stone-400">Belum ada bukti pembayaran terunggah</span>
+                              )}
+                            </dd>
+                          </div>
+                          <div class="sm:col-span-3">
+                            <dt class="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Catatan Penghuni</dt>
+                            <dd class="mt-0.5 leading-relaxed text-stone-600">{b.notes || 'Tidak ada catatan tambahan.'}</dd>
+                          </div>
+                        </dl>
+                      </td>
+                    </tr>
+                    </>
                   );
                 })
               }
@@ -214,10 +247,10 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
 
   const PILL_BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1';
   const BOOKING_PILL: Record<string, { label: string; cls: string }> = {
-    PENDING: { label: 'PENDING', cls: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
-    CONFIRMED: { label: 'CONFIRMED', cls: 'bg-sky-50 text-sky-700 ring-sky-600/25' },
-    CHECKED_IN: { label: 'CHECKED_IN', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
-    CANCELLED: { label: 'CANCELLED', cls: 'bg-red-50 text-red-700 ring-red-600/25' },
+    PENDING: { label: 'Menunggu', cls: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
+    CONFIRMED: { label: 'Terkonfirmasi', cls: 'bg-sky-50 text-sky-700 ring-sky-600/25' },
+    CHECKED_IN: { label: 'Check-in', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' },
+    CANCELLED: { label: 'Dibatalkan', cls: 'bg-red-50 text-red-700 ring-red-600/25' },
   };
 
   function setPill(el: Element | null, key: string, map: Record<string, { label: string; cls: string }>) {
@@ -258,18 +291,18 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
 
   function actionsHtml(id: string, status: string, row: HTMLElement | null = null): string {
     const btnBase = 'admin-action-btn';
-    let html = '';
+    let html = '<button type="button" data-booking-detail class="btn btn-outline btn-sm" aria-expanded="false">Detail</button>';
     if (status !== 'CANCELLED') {
       html += `<a href="${reminderLinkFromRow(row, status)}" target="_blank" rel="noopener" class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700">Pengingat WA</a>`;
     }
     if (status === 'PENDING') {
-      html += `<button data-id="${id}" data-action="CONFIRM" class="${btnBase} btn btn-gold btn-sm ml-2">Approve DP</button>`;
+      html += `<button type="button" data-id="${id}" data-action="CONFIRM" class="${btnBase} btn btn-gold btn-sm ml-2">Approve DP</button>`;
     }
     if (status === 'CONFIRMED') {
-      html += `<button data-id="${id}" data-action="CHECK_IN" class="${btnBase} btn btn-dark btn-sm ml-2">Check-In</button>`;
+      html += `<button type="button" data-id="${id}" data-action="CHECK_IN" class="${btnBase} btn btn-dark btn-sm ml-2">Check-In</button>`;
     }
     if (status === 'PENDING' || status === 'CONFIRMED') {
-      html += `<button data-id="${id}" data-action="CANCEL" class="${btnBase} btn btn-outline btn-sm ml-2">Batalkan</button>`;
+      html += `<button type="button" data-id="${id}" data-action="CANCEL" class="${btnBase} btn btn-outline btn-sm ml-2">Batalkan</button>`;
     }
     if (status === 'CHECKED_IN') html += '<span class="ml-2 text-xs font-semibold text-emerald-700">Sudah check-in ✓</span>';
     if (status === 'CANCELLED') html += '<span class="text-xs text-stone-400">—</span>';
@@ -287,6 +320,8 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
       const matchKeyword = keyword === '' || (row.dataset.search || '').includes(keyword);
       const match = matchStatus && matchKeyword;
       row.classList.toggle('hidden', !match);
+      const detailRow = row.nextElementSibling as HTMLElement | null;
+      if (detailRow?.hasAttribute('data-booking-detail-row') && !match) detailRow.classList.add('hidden');
       if (match) visible++;
     });
     document.getElementById('booking-empty')?.classList.toggle('hidden', !(total > 0 && visible === 0));
@@ -342,6 +377,17 @@ const BOOKING_STATUS_META: Record<string, { label: string; classes: string }> = 
     a.click();
     URL.revokeObjectURL(url);
     toast(`${rows.length} reservasi diekspor ke CSV.`);
+  });
+
+  document.addEventListener('click', (e) => {
+    const detailBtn = (e.target as HTMLElement).closest('[data-booking-detail]') as HTMLButtonElement | null;
+    if (!detailBtn) return;
+    const row = detailBtn.closest('tr') as HTMLElement | null;
+    const detailRow = row?.nextElementSibling as HTMLElement | null;
+    if (!detailRow?.hasAttribute('data-booking-detail-row')) return;
+    const open = detailRow.classList.toggle('hidden') === false;
+    detailBtn.setAttribute('aria-expanded', String(open));
+    detailBtn.textContent = open ? 'Tutup' : 'Detail';
   });
 
   document.addEventListener('click', async (e) => {

@@ -1,13 +1,34 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, RoomStatus, BookingStatus, Role, SourceType, KostCategory } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { reconcileInternalRooms } from '../src/lib/roomSync';
 
 const prisma = new PrismaClient();
 
+type SeedRoomInput = {
+  roomNumber: string;
+  floor: number;
+  type: string;
+  sizeSqm: number;
+  priceMonthly: number;
+  priceYearly: number;
+  description: string;
+  facilities: string[];
+  status: RoomStatus;
+  smartLockId: string;
+  kwhMeterId: string;
+  imageUrl?: string;
+  images?: string[];
+};
+
 async function main() {
   console.log('Memulai seeding database Tjakra Mulawarman...');
 
-  const hashedPassword = await bcrypt.hash('TjakraSemarang2026!', 10);
+  const adminSeedPassword = process.env.ADMIN_SEED_PASSWORD;
+  if (!adminSeedPassword) {
+    throw new Error('ADMIN_SEED_PASSWORD wajib diatur di .env untuk menjalankan seed (password admin awal).');
+  }
+
+  const hashedPassword = await bcrypt.hash(adminSeedPassword, 10);
   await prisma.user.upsert({
     where: { email: 'admin@tjakramulawarman.id' },
     update: {},
@@ -15,11 +36,11 @@ async function main() {
       email: 'admin@tjakramulawarman.id',
       name: 'Kepala Pengelola Tjakra',
       password: hashedPassword,
-      role: 'SUPERADMIN',
+      role: Role.SUPERADMIN,
     },
   });
 
-  const roomsData = [
+  const roomsData: SeedRoomInput[] = [
     {
       roomNumber: 'A-101',
       floor: 1,
@@ -29,7 +50,7 @@ async function main() {
       priceYearly: 24200000,
       description: 'Kamar lantai dasar dengan akses taman dalam dan pencahayaan alami maksimal.',
       facilities: ['AC Inverter 1 PK', 'Smart Door Lock', 'Water Heater', 'WiFi 6 Dedicated', 'Smart TV 32"', 'Kamar Mandi Dalam'],
-      status: 'AVAILABLE' as const,
+      status: RoomStatus.AVAILABLE,
       smartLockId: 'TJK-BLE-A101',
       kwhMeterId: 'KWH-A101',
     },
@@ -42,7 +63,7 @@ async function main() {
       priceYearly: 24200000,
       description: 'Kamar lantai dasar strategis dekat lounge bersama dan area parkir motor beratap.',
       facilities: ['AC Inverter 1 PK', 'Smart Door Lock', 'Water Heater', 'WiFi 6 Dedicated', 'Smart TV 32"', 'Kamar Mandi Dalam'],
-      status: 'OCCUPIED' as const,
+      status: RoomStatus.OCCUPIED,
       smartLockId: 'TJK-BLE-A102',
       kwhMeterId: 'KWH-A102',
     },
@@ -55,7 +76,7 @@ async function main() {
       priceYearly: 20350000,
       description: 'Desain efisien untuk mahasiswa yang membutuhkan ketenangan belajar.',
       facilities: ['AC 3/4 PK', 'Smart Door Lock', 'Water Heater', 'WiFi 6', 'Meja Kerja Ergonomis', 'Kamar Mandi Dalam'],
-      status: 'AVAILABLE' as const,
+      status: RoomStatus.AVAILABLE,
       smartLockId: 'TJK-BLE-A103',
       kwhMeterId: 'KWH-A103',
     },
@@ -68,7 +89,7 @@ async function main() {
       priceYearly: 30250000,
       description: 'Konsep dua tingkat memisahkan ruang kerja di bawah dan area istirahat di atas.',
       facilities: ['Mezzanine Bed', 'AC 1 PK', 'Smart Lock', 'Balkon Pribadi', 'Kulkas Mini', 'WiFi 6 Dedicated'],
-      status: 'AVAILABLE' as const,
+      status: RoomStatus.AVAILABLE,
       smartLockId: 'TJK-BLE-B201',
       kwhMeterId: 'KWH-B201',
     },
@@ -81,7 +102,7 @@ async function main() {
       priceYearly: 30250000,
       description: 'Unit sudut lantai 2 dengan pemandangan perbukitan Tembalang.',
       facilities: ['Mezzanine Bed', 'AC 1 PK', 'Smart Lock', 'Balkon Pribadi', 'Kulkas Mini', 'WiFi 6 Dedicated'],
-      status: 'AVAILABLE' as const,
+      status: RoomStatus.AVAILABLE,
       smartLockId: 'TJK-BLE-B202',
       kwhMeterId: 'KWH-B202',
     },
@@ -94,7 +115,7 @@ async function main() {
       priceYearly: 25300000,
       description: 'Unit lantai 2 dengan sirkulasi udara silang dan jendela lebar.',
       facilities: ['AC Inverter 1 PK', 'Smart Door Lock', 'Water Heater', 'WiFi 6 Dedicated', 'Smart TV 32"'],
-      status: 'MAINTENANCE' as const,
+      status: RoomStatus.MAINTENANCE,
       smartLockId: 'TJK-BLE-B203',
       kwhMeterId: 'KWH-B203',
     },
@@ -123,7 +144,7 @@ async function main() {
         checkInDate: new Date('2026-09-01'),
         durationMonths: 12,
         totalAmount: 24200000,
-        status: 'CHECKED_IN',
+        status: BookingStatus.CHECKED_IN,
       },
     });
   }
@@ -139,6 +160,7 @@ async function main() {
     'Pengelolaan Manajemen Kos Profesional',
     'Jaminan Legalitas SHM/AJB',
   ];
+
   await prisma.clusterPackage.upsert({
     where: { slug: 'tipe-12-kamar' },
     update: {
@@ -159,6 +181,7 @@ async function main() {
       isActive: true,
     },
   });
+
   await prisma.clusterPackage.upsert({
     where: { slug: 'tipe-20-kamar' },
     update: {
@@ -188,8 +211,8 @@ async function main() {
     ownerWhatsapp: '6281228009900',
     name: 'The Tjakra Mulawarman',
     slug: 'the-tjakra-mulawarman',
-    sourceType: 'INTERNAL_TJAKRA' as const,
-    kostCategory: 'CAMPUR' as const,
+    sourceType: SourceType.INTERNAL_TJAKRA,
+    kostCategory: KostCategory.CAMPUR,
     description: 'Kos eksklusif smart living di Jl. Mulawarman Raya dengan fasilitas lengkap untuk mahasiswa dan profesional.',
     address: 'Jl. Mulawarman Raya, Tembalang, Banyumanik, Kota Semarang',
     district: 'Tembalang',
@@ -199,15 +222,29 @@ async function main() {
     isVerified: true,
     isPublished: true,
   };
+
   const existingInternal =
     (await prisma.kostProperty.findUnique({ where: { slug: 'the-tjakra-mulawarman' } })) ??
     (await prisma.kostProperty.findUnique({ where: { slug: 'the-tjakra-kost-residence' } }));
+
   const internalProperty = existingInternal
     ? await prisma.kostProperty.update({ where: { id: existingInternal.id }, data: internalData })
     : await prisma.kostProperty.create({ data: internalData });
+
+  const roomImages = (r: SeedRoomInput): string[] => {
+    if (r.images && r.images.length > 0) return r.images;
+    if (r.imageUrl) return [r.imageUrl];
+    return [];
+  };
+
   for (const r of roomsData) {
     await prisma.kostRoom.upsert({
-      where: { propertyId_roomNameOrNumber: { propertyId: internalProperty.id, roomNameOrNumber: r.roomNumber } },
+      where: {
+        propertyId_roomNameOrNumber: {
+          propertyId: internalProperty.id,
+          roomNameOrNumber: r.roomNumber,
+        },
+      },
       update: {},
       create: {
         propertyId: internalProperty.id,
@@ -215,16 +252,20 @@ async function main() {
         priceMonthly: r.priceMonthly,
         priceYearly: r.priceYearly,
         roomSize: `${r.sizeSqm} m²`,
+        roomType: r.type,
+        floor: r.floor,
+        description: r.description,
         roomFacilities: r.facilities,
         availabilityStatus: r.status,
-        images: r.images && r.images.length > 0 ? r.images : r.imageUrl ? [r.imageUrl] : [],
+        images: roomImages(r),
       },
     });
   }
-  // Sinkronkan KostRoom internal dengan Room (sumber kebenaran panel Kamar)
-  await reconcileInternalRooms(prisma as any);
 
-  console.log('Seeding selesai! Admin: admin@tjakramulawarman.id | Pass: TjakraSemarang2026!');
+  // Sinkronkan KostRoom internal dengan Room (sumber kebenaran panel Kamar)
+  await reconcileInternalRooms(prisma);
+
+  console.log('Seeding selesai! Admin: admin@tjakramulawarman.id');
 }
 
 main()

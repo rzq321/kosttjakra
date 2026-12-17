@@ -1,6 +1,7 @@
 ---
 import MainLayout from '../../layouts/MainLayout.astro';
 import AdminShell from '../../components/AdminShell.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
 import { prisma } from '../../lib/prisma';
 import { getAdminSession } from '../../lib/auth';
 import { formatIDR } from '../../lib/format';
@@ -15,10 +16,11 @@ if (!session) {
 let properties: Awaited<ReturnType<typeof prisma.kostProperty.findMany<{ include: { rooms: true } }>>> = [];
 let leads: Awaited<ReturnType<typeof prisma.investorLead.findMany<{ include: { clusterPackage: true } }>>> = [];
 let roomBookings: Awaited<ReturnType<typeof prisma.roomBooking.findMany<{ include: { room: { include: { property: true } } } }>>> = [];
+let clusterPackages: Awaited<ReturnType<typeof prisma.clusterPackage.findMany>> = [];
 let dbError: string | null = null;
 
 try {
-  [properties, leads, roomBookings] = await Promise.all([
+  [properties, leads, roomBookings, clusterPackages] = await Promise.all([
     prisma.kostProperty.findMany({
       include: { rooms: true },
       orderBy: [{ isVerified: 'asc' }, { createdAt: 'desc' }],
@@ -33,6 +35,9 @@ try {
       orderBy: { createdAt: 'desc' },
       take: 50,
     }),
+    prisma.clusterPackage.findMany({
+      orderBy: [{ totalRooms: 'asc' }, { createdAt: 'asc' }],
+    }),
   ]);
 } catch (err: any) {
   console.error('[Prisma Error on /admin/marketplace]:', err?.message || err);
@@ -43,6 +48,58 @@ const waHref = (raw: string) => {
   const d = String(raw || '').replace(/\D/g, '');
   const n = d.startsWith('62') ? d : d.startsWith('0') ? `62${d.slice(1)}` : d;
   return `https://wa.me/${n}`;
+};
+
+const waMsgHref = (raw: string, message: string) => `${waHref(raw)}?text=${encodeURIComponent(message)}`;
+
+const pendingLeadCount = leads.filter((l) => l.leadStatus === 'NEW').length;
+const pendingBookingCount = roomBookings.filter((b) => b.bookingStatus === 'PENDING').length;
+const unverifiedCount = properties.filter((p) => !p.isVerified).length;
+const inactiveClusterCount = clusterPackages.filter((p) => !p.isActive).length;
+
+const propertyEditData = properties.map((p) => ({
+  id: p.id,
+  name: p.name,
+  kostCategory: p.kostCategory,
+  description: p.description ?? '',
+  address: p.address ?? '',
+  district: p.district,
+  distanceToCampusKm: p.distanceToCampusKm != null ? Number(p.distanceToCampusKm) : null,
+  ownerName: p.ownerName ?? '',
+  ownerWhatsapp: p.ownerWhatsapp ?? '',
+  generalFacilities: p.generalFacilities,
+  rules: p.rules,
+}));
+
+const clusterEditData = clusterPackages.map((p) => ({
+  id: p.id,
+  title: p.title,
+  totalRooms: p.totalRooms,
+  basePrice: Number(p.basePrice),
+  discountAmount: Number(p.discountAmount),
+  finalPrice: Number(p.finalPrice),
+  dpPercentage: Number(p.dpPercentage),
+  promoBadge: p.promoBadge ?? '',
+  description: p.description ?? '',
+  location: p.location ?? '',
+  facilities: p.facilities,
+  images: p.images,
+  isActive: p.isActive,
+}));
+
+const LEAD_PILL: Record<string, string> = {
+  NEW: 'bg-amber-50 text-amber-700 ring-amber-600/25',
+  CONTACTED: 'bg-sky-50 text-sky-700 ring-sky-600/25',
+  SURVEY_SCHEDULED: 'bg-sky-50 text-sky-700 ring-sky-600/25',
+  NEGOTIATION: 'bg-violet-50 text-violet-700 ring-violet-600/25',
+  CLOSED: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25',
+  LOST: 'bg-red-50 text-red-700 ring-red-600/25',
+};
+const SEWA_BOOKING_PILL: Record<string, string> = {
+  PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/25',
+  CONFIRMED: 'bg-sky-50 text-sky-700 ring-sky-600/25',
+  CHECKED_IN: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25',
+  CANCELLED: 'bg-red-50 text-red-700 ring-red-600/25',
 };
 
 const LEAD_STATUSES = ['NEW', 'CONTACTED', 'SURVEY_SCHEDULED', 'NEGOTIATION', 'CLOSED', 'LOST'];
@@ -69,16 +126,36 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     }
 
     <section>
-      <p class="flex items-center gap-3 eyebrow text-gold-dark">
-        <span class="h-px w-8 bg-gold" /> Marketplace &amp; Investor
-      </p>
-      <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Verifikasi properti, leads &amp; booking sewa</h2>
-      <p class="mt-1 text-sm text-stone-500">
-        Properti internal dari halaman <span class="font-mono">/sewa</span>, investor leads dari <span class="font-mono">/investasi</span>, dan booking sewa dikelola di sini.
-      </p>
+      <PageHeader eyebrow="Marketplace & Investor" title="Verifikasi properti, leads & booking sewa" description="Properti internal dari /sewa, investor leads dari /investasi, dan booking sewa dikelola dalam tab terpisah — perubahan status langsung terkonfirmasi tanpa memuat ulang halaman.">
+        <span class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-500 shadow-sm">{properties.length} properti · {leads.length} leads · {roomBookings.length} booking · {clusterPackages.length} paket cluster</span>
+      </PageHeader>
+
+      <div class="thin-scroll mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Bagian marketplace">
+        <button type="button" role="tab" data-market-tab="properti" aria-selected="true" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+          Properti Kos
+          {unverifiedCount > 0 && <span data-tab-badge="properti" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{unverifiedCount} verifikasi</span>}
+        </button>
+        <button type="button" role="tab" data-market-tab="leads" aria-selected="false" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+          Investor Leads
+          {pendingLeadCount > 0 && <span data-tab-badge="leads" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{pendingLeadCount} baru</span>}
+        </button>
+        <button type="button" role="tab" data-market-tab="booking" aria-selected="false" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+          Booking Sewa
+          {pendingBookingCount > 0 && <span data-tab-badge="booking" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{pendingBookingCount} pending</span>}
+        </button>
+        <button type="button" role="tab" data-market-tab="cluster" aria-selected="false" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+          Paket Cluster /investasi
+          {inactiveClusterCount > 0 && <span data-tab-badge="cluster" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{inactiveClusterCount} nonaktif</span>}
+        </button>
+      </div>
+
+      <div class="relative mt-4 max-w-xl">
+        <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="market-search" type="search" placeholder="Cari di tab aktif: nama properti/pemilik, lead, kode booking, penyewa…" class="w-full rounded-full border border-sand bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" aria-label="Cari di marketplace" />
+      </div>
     </section>
 
-    <section class="mt-8" id="properti">
+    <section class="mt-6" id="properti" data-tab-panel="properti" role="tabpanel">
       <h3 class="font-display text-xl font-semibold text-ink">Properti Kos ({properties.length})</h3>
       <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
         <table class="w-full min-w-[720px]">
@@ -94,10 +171,10 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           <tbody class="divide-y divide-stone-100">
             {
               properties.map((p) => (
-                <tr>
+                <tr data-market-row="properti" data-search={`${p.name} ${p.ownerName || ''} ${p.owner?.name || ''} ${p.slug} ${p.district}`.toLowerCase()}>
                   <td class={tdCls}>
-                    <p class="font-bold text-ink">{p.name}</p>
-                    <p class="text-xs text-stone-400">/sewa/{p.slug} · {p.rooms.length} kamar</p>
+                    <p data-prop-name-cell class="font-bold text-ink">{p.name}</p>
+                    <p class="text-xs text-stone-400">/sewa/{p.slug} · {p.rooms.length} kamar · <span data-prop-district-cell>{p.district}</span></p>
                   </td>
                   <td class={tdCls}>
                     <p>{p.ownerName || p.owner?.name || '—'}</p>
@@ -122,11 +199,35 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
                   </td>
                   <td class={tdCls}>
                     <div class="flex flex-wrap gap-1.5">
-                      <button type="button" class:list={[btnCls, 'bg-emerald-600 text-white hover:bg-emerald-700']} data-prop-action data-id={p.id} data-field="isVerified" data-value="true">Verifikasi</button>
-                      <button type="button" class:list={[btnCls, 'bg-stone-200 text-stone-700 hover:bg-stone-300']} data-prop-action data-id={p.id} data-field="isVerified" data-value="false">Cabut</button>
-                      <button type="button" class:list={[btnCls, 'bg-ink text-white hover:bg-pine-700']} data-prop-action data-id={p.id} data-field="isPublished" data-value="true">Terbitkan</button>
-                      <button type="button" class:list={[btnCls, 'bg-stone-200 text-stone-700 hover:bg-stone-300']} data-prop-action data-id={p.id} data-field="isPublished" data-value="false">Sembunyikan</button>
+                      <button
+                        type="button"
+                        data-prop-toggle
+                        data-id={p.id}
+                        data-field="isVerified"
+                        data-name={p.name}
+                        data-on={String(p.isVerified)}
+                        aria-pressed={String(p.isVerified)}
+                        class:list={[btnCls, p.isVerified ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-amber-100 text-amber-800 hover:bg-amber-200']}
+                      >
+                        {p.isVerified ? '✓ Terverifikasi' : 'Verifikasi'}
+                      </button>
+                      <button
+                        type="button"
+                        data-prop-toggle
+                        data-id={p.id}
+                        data-field="isPublished"
+                        data-name={p.name}
+                        data-on={String(p.isPublished)}
+                        aria-pressed={String(p.isPublished)}
+                        class:list={[btnCls, p.isPublished ? 'bg-ink text-white hover:bg-pine-700' : 'border border-sand bg-white text-stone-700 hover:border-gold-dark']}
+                      >
+                        {p.isPublished ? '✓ Terbit' : 'Terbitkan'}
+                      </button>
+                      <button type="button" class:list={[btnCls, 'border border-sand bg-white text-stone-700 hover:border-gold-dark']} data-prop-edit={p.id} data-name={p.name}>
+                        Edit Detail
+                      </button>
                     </div>
+                    <p class="mt-1.5 text-[11px] leading-relaxed text-stone-400">Klik tombol untuk mengubah status. “Edit Detail” mengubah konten yang tampil di /sewa/{p.slug}.</p>
                   </td>
                 </tr>
               ))
@@ -134,10 +235,11 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           </tbody>
         </table>
         {properties.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada properti kos.</p>}
+        <p data-panel-empty="properti" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada properti yang cocok dengan pencarian.</p>
       </div>
     </section>
 
-    <section class="mt-10 scroll-mt-6" id="investor-leads">
+    <section class="mt-8 scroll-mt-6" id="investor-leads" data-tab-panel="leads" role="tabpanel" hidden>
       <h3 class="font-display text-xl font-semibold text-ink">Investor Leads ({leads.length})</h3>
       <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
         <table class="w-full min-w-[720px]">
@@ -152,10 +254,11 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           <tbody class="divide-y divide-stone-100">
             {
               leads.map((l) => (
-                <tr>
+                <tr data-market-row="leads" data-search={`${l.fullName} ${l.whatsappNumber} ${l.email || ''} ${l.clusterPackage?.title || ''} ${l.source || ''}`.toLowerCase()}>
                   <td class={tdCls}>
                     <p class="font-bold text-ink">{l.fullName}</p>
-                    <a href={waHref(l.whatsappNumber)} target="_blank" rel="noopener" class="text-xs font-semibold text-gold-dark hover:underline">{l.whatsappNumber}</a>
+                    <a href={waMsgHref(l.whatsappNumber, `Halo ${l.fullName}, terima kasih telah meminta informasi investasi cluster The Tjakra Kost Residence${l.clusterPackage ? ` (${l.clusterPackage.title})` : ''}. Tim sales kami siap mengirimkan brosur lengkap dan membantu menjadwalkan survei lokasi. Mohon konfirmasi waktu yang berkenan.`)} target="_blank" rel="noopener" class="text-xs font-semibold text-gold-dark hover:underline">{l.whatsappNumber}</a>
+                    {l.email && <span class="block text-xs text-stone-400">{l.email}</span>}
                   </td>
                   <td class={tdCls}>
                     {l.clusterPackage?.title || '—'}
@@ -163,13 +266,14 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
                   </td>
                   <td class={tdCls}>{l.surveyDate ? l.surveyDate.toLocaleDateString('id-ID') : '—'}</td>
                   <td class={tdCls}>
-                    <div class="flex items-center gap-2">
-                      <select class={selectCls} data-lead-status-select={l.id}>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span data-lead-pill class:list={['inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', LEAD_PILL[l.leadStatus] ?? LEAD_PILL.NEW]}>{LEAD_LABEL[l.leadStatus] ?? l.leadStatus}</span>
+                      <select class={selectCls} data-lead-status-select={l.id} aria-label={`Status lead ${l.fullName}`}>
                         {LEAD_STATUSES.map((s) => (
                           <option value={s} selected={l.leadStatus === s}>{LEAD_LABEL[s]}</option>
                         ))}
                       </select>
-                      <button type="button" class:list={[btnCls, 'bg-ink text-white hover:bg-pine-700']} data-lead-save={l.id}>Simpan</button>
+                      <button type="button" class:list={[btnCls, 'bg-ink text-white hover:bg-pine-700']} data-lead-save={l.id} data-name={l.fullName}>Simpan</button>
                     </div>
                   </td>
                 </tr>
@@ -178,10 +282,11 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           </tbody>
         </table>
         {leads.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada investor lead dari halaman /investasi.</p>}
+        <p data-panel-empty="leads" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada lead yang cocok dengan pencarian.</p>
       </div>
     </section>
 
-    <section class="mt-10 scroll-mt-6" id="booking-sewa">
+    <section class="mt-8 scroll-mt-6" id="booking-sewa" data-tab-panel="booking" role="tabpanel" hidden>
       <h3 class="font-display text-xl font-semibold text-ink">Booking Sewa Kamar ({roomBookings.length})</h3>
       <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
         <table class="w-full min-w-[760px]">
@@ -196,14 +301,14 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           <tbody class="divide-y divide-stone-100">
             {
               roomBookings.map((b) => (
-                <tr>
+                <tr data-market-row="booking" data-search={`${b.bookingCode} ${b.tenantName} ${b.tenantWhatsapp} ${b.room.property.name} ${b.room.roomNameOrNumber}`.toLowerCase()}>
                   <td class={tdCls}>
                     <p class="font-mono text-[13px] font-bold text-ink">{b.bookingCode}</p>
                     <p class="text-xs text-stone-400">{b.room.property.name} · Kamar {b.room.roomNameOrNumber}</p>
                   </td>
                   <td class={tdCls}>
                     <p class="font-semibold text-ink">{b.tenantName}</p>
-                    <a href={waHref(b.tenantWhatsapp)} target="_blank" rel="noopener" class="text-xs font-semibold text-gold-dark hover:underline">{b.tenantWhatsapp}</a>
+                    <a href={waMsgHref(b.tenantWhatsapp, `Halo ${b.tenantName}, terima kasih telah mengajukan sewa kamar ${b.room.roomNameOrNumber} di ${b.room.property.name} (kode ${b.bookingCode}). Pengajuan Anda sedang kami proses — mohon konfirmasi ketersediaan dan jadwal mulai huni dengan membalas pesan ini.`)} target="_blank" rel="noopener" class="text-xs font-semibold text-gold-dark hover:underline">{b.tenantWhatsapp}</a>
                     <span class="block text-xs capitalize text-stone-400">{b.tenantOccupation.toLowerCase()}{b.institutionOrCompany ? ` · ${b.institutionOrCompany}` : ''}</span>
                   </td>
                   <td class={tdCls}>
@@ -211,13 +316,14 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
                     <span class="block text-xs font-semibold text-stone-500">{formatIDR(b.totalAmount)}</span>
                   </td>
                   <td class={tdCls}>
-                    <div class="flex items-center gap-2">
-                      <select class={selectCls} data-booking-status-select={b.id}>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span data-booking-pill class:list={['inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', SEWA_BOOKING_PILL[b.bookingStatus] ?? SEWA_BOOKING_PILL.PENDING]}>{BOOKING_LABEL[b.bookingStatus] ?? b.bookingStatus}</span>
+                      <select class={selectCls} data-booking-status-select={b.id} aria-label={`Status booking ${b.bookingCode}`}>
                         {BOOKING_STATUSES.map((s) => (
                           <option value={s} selected={b.bookingStatus === s}>{BOOKING_LABEL[s]}</option>
                         ))}
                       </select>
-                      <button type="button" class:list={[btnCls, 'bg-ink text-white hover:bg-pine-700']} data-booking-save={b.id}>Simpan</button>
+                      <button type="button" class:list={[btnCls, 'bg-ink text-white hover:bg-pine-700']} data-booking-save={b.id} data-name={`${b.tenantName} · ${b.bookingCode}`}>Simpan</button>
                     </div>
                   </td>
                 </tr>
@@ -226,49 +332,683 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           </tbody>
         </table>
         {roomBookings.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada pengajuan sewa dari /sewa.</p>}
+        <p data-panel-empty="booking" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada booking yang cocok dengan pencarian.</p>
       </div>
     </section>
+
+    <section class="mt-8 scroll-mt-6" id="paket-cluster" data-tab-panel="cluster" role="tabpanel" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 class="font-display text-xl font-semibold text-ink">Paket Cluster Investasi ({clusterPackages.length})</h3>
+          <p class="mt-1 max-w-2xl text-sm text-stone-500">Paket aktif tampil di kalkulator ROI, showcase, dan formulir brosur halaman /investasi. Harga final terhitung otomatis: harga awal − diskon.</p>
+        </div>
+        <button type="button" id="cluster-add-btn" class="btn btn-gold btn-sm">+ Tambah Paket</button>
+      </div>
+      <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
+        <table class="w-full min-w-[720px]">
+          <thead class="border-b border-stone-100 bg-stone-50">
+            <tr>
+              <th class={thCls}>Paket</th>
+              <th class={thCls}>Harga Final</th>
+              <th class={thCls}>DP</th>
+              <th class={thCls}>Status di /investasi</th>
+              <th class={thCls}>Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-stone-100">
+            {
+              clusterPackages.map((p) => (
+                <tr data-market-row="cluster" data-search={`${p.title} ${p.slug} ${p.totalRooms} kamar`.toLowerCase()}>
+                  <td class={tdCls}>
+                    <div class="flex items-center gap-3">
+                      {p.images?.[0] && <img src={p.images[0]} alt="" loading="lazy" class="h-11 w-16 shrink-0 rounded-lg object-cover ring-1 ring-stone-200" />}
+                      <div class="min-w-0">
+                        <p class="font-bold text-ink">{p.title}</p>
+                        <p class="text-xs text-stone-400">{p.totalRooms} kamar · awal {formatIDR(Number(p.basePrice))} · diskon {formatIDR(Number(p.discountAmount))}{p.promoBadge ? ` · ${p.promoBadge}` : ''}</p>
+                        {p.location && <p class="mt-0.5 truncate text-xs font-semibold text-gold-dark">{p.location}</p>}
+                      </div>
+                    </div>
+                  </td>
+                  <td class={tdCls}><span class="font-semibold text-ink">{formatIDR(Number(p.finalPrice))}</span></td>
+                  <td class={tdCls}>{Number(p.dpPercentage)}%</td>
+                  <td class={tdCls}>
+                    <span class:list={['inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold', p.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500']}>
+                      {p.isActive ? 'Aktif' : 'Nonaktif'}
+                    </span>
+                  </td>
+                  <td class={tdCls}>
+                    <div class="flex flex-wrap gap-1.5">
+                      <button type="button" class:list={[btnCls, 'border border-sand bg-white text-stone-700 hover:border-gold-dark']} data-cluster-edit={p.id} data-name={p.title}>Edit</button>
+                      <button
+                        type="button"
+                        data-cluster-toggle
+                        data-id={p.id}
+                        data-name={p.title}
+                        data-on={String(p.isActive)}
+                        aria-pressed={String(p.isActive)}
+                        class:list={[btnCls, p.isActive ? 'bg-stone-200 text-stone-700 hover:bg-stone-300' : 'bg-emerald-600 text-white hover:bg-emerald-700']}
+                      >
+                        {p.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+        {clusterPackages.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada paket cluster. Klik “Tambah Paket” untuk membuat paket pertama yang tampil di /investasi.</p>}
+        <p data-panel-empty="cluster" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada paket yang cocok dengan pencarian.</p>
+      </div>
+    </section>
+
+    <!-- Modal Edit Detail Properti (/sewa) -->
+    <div id="prop-edit-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="prop-edit-title">
+      <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lux sm:p-8">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Edit Properti · /sewa</p>
+            <h3 id="prop-edit-title" class="mt-1 font-display text-xl font-medium tracking-tight text-ink">Detail properti</h3>
+            <p class="mt-1 text-xs leading-relaxed text-stone-500">Harga &amp; status kamar properti internal dikelola di panel Kamar dan tersinkron otomatis. Slug tidak berubah.</p>
+          </div>
+          <button type="button" data-close-prop-edit aria-label="Tutup" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl leading-none text-stone-400 transition hover:bg-cream hover:text-ink">&times;</button>
+        </div>
+        <form id="prop-edit-form" class="mt-5 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="id" />
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pe-name">Nama Properti *</label>
+            <input id="pe-name" name="name" required class="field-input" />
+          </div>
+          <div>
+            <label class="form-label" for="pe-category">Kategori</label>
+            <select id="pe-category" name="kostCategory" class="field-input">
+              <option value="PUTRA">Putra</option>
+              <option value="PUTRI">Putri</option>
+              <option value="CAMPUR">Campur</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="pe-distance">Jarak ke UNDIP (km)</label>
+            <input id="pe-distance" name="distanceToCampusKm" type="number" step="0.1" min="0" placeholder="cth. 0.8" class="field-input" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pe-address">Alamat</label>
+            <input id="pe-address" name="address" class="field-input" placeholder="Jl. …" />
+          </div>
+          <div>
+            <label class="form-label" for="pe-district">Kecamatan / Area *</label>
+            <input id="pe-district" name="district" required class="field-input" placeholder="Tembalang" />
+          </div>
+          <div>
+            <label class="form-label" for="pe-owner">Nama Pemilik</label>
+            <input id="pe-owner" name="ownerName" class="field-input" />
+          </div>
+          <div>
+            <label class="form-label" for="pe-owner-wa">WhatsApp Pemilik</label>
+            <input id="pe-owner-wa" name="ownerWhatsapp" class="field-input" placeholder="62…" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pe-desc">Deskripsi</label>
+            <textarea id="pe-desc" name="description" rows="3" class="field-input"></textarea>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pe-facilities">Fasilitas Umum (pisahkan dengan koma)</label>
+            <input id="pe-facilities" name="generalFacilitiesText" class="field-input" placeholder="WiFi 6, Parkir, Laundry" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pe-rules">Peraturan (satu peraturan per baris)</label>
+            <textarea id="pe-rules" name="rulesText" rows="3" class="field-input"></textarea>
+          </div>
+          <p id="prop-edit-msg" class="hidden text-sm font-medium sm:col-span-2" role="status"></p>
+          <div class="flex justify-end gap-2 sm:col-span-2">
+            <button type="button" data-close-prop-edit class="btn btn-outline">Batal</button>
+            <button type="submit" id="prop-edit-submit" class="btn btn-gold">Simpan ke /sewa</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Paket Cluster (/investasi) -->
+    <div id="cluster-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="cluster-modal-title">
+      <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lux sm:p-8">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Paket Cluster · /investasi</p>
+            <h3 id="cluster-modal-title" class="mt-1 font-display text-xl font-medium tracking-tight text-ink">Tambah paket cluster</h3>
+            <p class="mt-1 text-xs leading-relaxed text-stone-500">Harga final terhitung otomatis (harga awal − diskon) dan langsung dipakai kalkulator ROI publik.</p>
+          </div>
+          <button type="button" data-close-cluster-modal aria-label="Tutup" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl leading-none text-stone-400 transition hover:bg-cream hover:text-ink">&times;</button>
+        </div>
+        <form id="cluster-form" class="mt-5 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="id" />
+          <div class="sm:col-span-2">
+            <label class="form-label" for="cl-title">Judul Paket *</label>
+            <input id="cl-title" name="title" required class="field-input" placeholder="The Tjakra Kost Residence — Tipe 12 Kamar" />
+          </div>
+          <div>
+            <label class="form-label" for="cl-rooms">Jumlah Kamar *</label>
+            <input id="cl-rooms" name="totalRooms" type="number" min="1" step="1" required class="field-input" />
+          </div>
+          <div>
+            <label class="form-label" for="cl-dp">DP KPR (%)</label>
+            <input id="cl-dp" name="dpPercentage" type="number" min="0" max="100" step="1" class="field-input" placeholder="20" />
+          </div>
+          <div>
+            <label class="form-label" for="cl-base">Harga Awal (Rp) *</label>
+            <input id="cl-base" name="basePrice" type="number" min="1" step="1" required class="field-input" placeholder="2800000000" />
+          </div>
+          <div>
+            <label class="form-label" for="cl-discount">Diskon (Rp)</label>
+            <input id="cl-discount" name="discountAmount" type="number" min="0" step="1" class="field-input" placeholder="400000000" />
+          </div>
+          <p class="rounded-xl bg-cream/70 px-3.5 py-2.5 text-[13px] font-semibold text-stone-600 sm:col-span-2" role="status" aria-live="polite">
+            Harga final di /investasi: <span id="cluster-final-preview" class="text-ink">—</span>
+          </p>
+          <div>
+            <label class="form-label" for="cl-badge">Badge Promo</label>
+            <input id="cl-badge" name="promoBadge" class="field-input" placeholder="Promo Merdeka — Hemat Rp400 Juta" />
+          </div>
+          <div class="flex items-end pb-1">
+            <label for="cl-active" class="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-ink">
+              <input id="cl-active" name="isActive" type="checkbox" checked class="h-4 w-4 accent-[#AC8650]" />
+              Aktif di /investasi
+            </label>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="cl-desc">Deskripsi</label>
+            <textarea id="cl-desc" name="description" rows="2" class="field-input"></textarea>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="cl-facilities">Fasilitas (pisahkan dengan koma)</label>
+            <input id="cl-facilities" name="facilitiesText" class="field-input" placeholder="Full Furnish, Free AC Tiap Kamar, CCTV 24 Jam" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="cl-location">Lokasi Paket</label>
+            <input id="cl-location" name="location" class="field-input" placeholder="Jl. Mulawarman Raya, Tembalang, Semarang (kosongkan = alamat cluster bawaan)" />
+          </div>
+          <div class="sm:col-span-2">
+            <span class="form-label">Foto Paket — hingga 5 foto (tampil di /investasi)</span>
+            <input id="cl-gallery-files" type="file" accept="image/*" multiple class="w-full text-xs text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2 file:text-xs file:font-bold file:text-ink hover:file:bg-gold-light" />
+            <div class="mt-3 flex items-center gap-2">
+              <input id="cl-image-url" type="url" placeholder="Atau tempel URL gambar (https://…)" class="field-input" />
+              <button type="button" id="cl-image-add-url" class="shrink-0 rounded-lg bg-cream px-3.5 py-2.5 text-xs font-bold text-ink transition hover:bg-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">+ Tambah URL</button>
+            </div>
+            <div id="cl-gallery-previews" class="mt-3 flex flex-wrap gap-2"></div>
+            <p class="mt-1.5 text-[11px] text-stone-400">Upload otomatis dikompresi; foto pertama menjadi sampul kartu cluster di /investasi. Klik × pada foto untuk menghapusnya.</p>
+          </div>
+          <p id="cluster-msg" class="hidden text-sm font-medium sm:col-span-2" role="status"></p>
+          <div class="flex justify-end gap-2 sm:col-span-2">
+            <button type="button" data-close-cluster-modal class="btn btn-outline">Batal</button>
+            <button type="submit" id="cluster-submit" class="btn btn-gold">Simpan Paket</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </AdminShell>
 </MainLayout>
 
-<script>
-  const toast = (window as any).__adminToast as (message: string, ok?: boolean) => void;
-
-  async function patchJson(url: string, body: any): Promise<void> {
-    const res = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+<script define:vars={{ propertyEditData, clusterEditData }}>
+  const toast = window.__adminToast;
+  const askConfirm = window.__adminConfirm;
+  const processImage = window.__adminProcessImage;
+  async function patchJson(url, body) {
+    const res = await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Request gagal');
-    window.location.reload();
+    if (!res.ok) throw new Error(data.error || "Request gagal");
   }
-
-  function handleAction(btn: HTMLButtonElement, run: () => Promise<void>) {
-    if (btn.disabled) return;
+  const LEAD_LABEL_CLIENT = { NEW: "Baru", CONTACTED: "Dihubungi", SURVEY_SCHEDULED: "Survei Terjadwal", NEGOTIATION: "Negosiasi", CLOSED: "Deal", LOST: "Gagal" };
+  const LEAD_PILL_CLIENT = {
+    NEW: "bg-amber-50 text-amber-700 ring-amber-600/25",
+    CONTACTED: "bg-sky-50 text-sky-700 ring-sky-600/25",
+    SURVEY_SCHEDULED: "bg-sky-50 text-sky-700 ring-sky-600/25",
+    NEGOTIATION: "bg-violet-50 text-violet-700 ring-violet-600/25",
+    CLOSED: "bg-emerald-50 text-emerald-700 ring-emerald-600/25",
+    LOST: "bg-red-50 text-red-700 ring-red-600/25"
+  };
+  const BOOKING_LABEL_CLIENT = { PENDING: "Pending", CONFIRMED: "Terkonfirmasi", CHECKED_IN: "Check-in", CANCELLED: "Batal" };
+  const BOOKING_PILL_CLIENT = {
+    PENDING: "bg-amber-50 text-amber-700 ring-amber-600/25",
+    CONFIRMED: "bg-sky-50 text-sky-700 ring-sky-600/25",
+    CHECKED_IN: "bg-emerald-50 text-emerald-700 ring-emerald-600/25",
+    CANCELLED: "bg-red-50 text-red-700 ring-red-600/25"
+  };
+  const PILL_BASE = "inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1";
+  function paintPill(el, label, cls) {
+    if (!el) return;
+    el.className = `${PILL_BASE} ${cls}`;
+    el.textContent = label;
+  }
+  function flashSaved(btn) {
+    const original = btn.textContent;
+    btn.textContent = "Tersimpan \u2713";
     btn.disabled = true;
-    run().catch((err: any) => {
-      toast(err?.message || 'Gagal menyimpan perubahan. Silakan coba lagi.', false);
+    setTimeout(() => {
+      btn.textContent = original;
       btn.disabled = false;
+    }, 1600);
+  }
+  const HASH_TAB = { "#properti": "properti", "#investor-leads": "leads", "#booking-sewa": "booking", "#paket-cluster": "cluster" };
+  let activeTab = HASH_TAB[window.location.hash] || "properti";
+  function paintTabs() {
+    document.querySelectorAll("[data-market-tab]").forEach((btn) => {
+      const active = btn.dataset.marketTab === activeTab;
+      btn.setAttribute("aria-selected", String(active));
+      btn.classList.toggle("bg-ink", active);
+      btn.classList.toggle("text-white", active);
+      btn.classList.toggle("border", !active);
+      btn.classList.toggle("border-sand", !active);
+      btn.classList.toggle("bg-white", !active);
+      btn.classList.toggle("text-stone-700", !active);
+    });
+    document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
+      const isActivePanel = panel.dataset.tabPanel === activeTab;
+      panel.hidden = !isActivePanel;
+      panel.classList.toggle("hidden", !isActivePanel);
     });
   }
-
-  document.querySelectorAll<HTMLButtonElement>('[data-prop-action]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      handleAction(btn, () => patchJson('/api/admin/properti/status', { id: btn.dataset.id, [btn.dataset.field || '']: btn.dataset.value === 'true' }));
+  function applyMarketSearch() {
+    const keyword = document.getElementById("market-search")?.value.toLowerCase().trim() || "";
+    const visibleByPanel = {};
+    const totalByPanel = {};
+    document.querySelectorAll("[data-market-row]").forEach((row) => {
+      const panel = row.dataset.marketRow || "";
+      totalByPanel[panel] = (totalByPanel[panel] || 0) + 1;
+      const match = keyword === "" || (row.dataset.search || "").includes(keyword);
+      row.classList.toggle("hidden", !match);
+      if (match) visibleByPanel[panel] = (visibleByPanel[panel] || 0) + 1;
+    });
+    document.querySelectorAll("[data-panel-empty]").forEach((empty) => {
+      const panel = empty.dataset.panelEmpty || "";
+      empty.classList.toggle("hidden", !(totalByPanel[panel] > 0 && (visibleByPanel[panel] || 0) === 0));
+    });
+  }
+  document.querySelectorAll("[data-market-tab]").forEach((btn, idx, all) => {
+    btn.addEventListener("click", () => {
+      activeTab = btn.dataset.marketTab || "properti";
+      const hash = activeTab === "properti" ? "#properti" : activeTab === "leads" ? "#investor-leads" : activeTab === "cluster" ? "#paket-cluster" : "#booking-sewa";
+      history.replaceState(null, "", hash);
+      paintTabs();
+      applyMarketSearch();
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const nextIdx = e.key === "ArrowRight" ? (idx + 1) % all.length : (idx - 1 + all.length) % all.length;
+      const nextBtn = all[nextIdx];
+      nextBtn?.focus();
+      nextBtn?.click();
     });
   });
-
-  document.querySelectorAll<HTMLButtonElement>('[data-lead-save]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const select = document.querySelector<HTMLSelectElement>(`[data-lead-status-select="${btn.dataset.leadSave}"]`);
-      if (!select) return;
-      handleAction(btn, () => patchJson('/api/admin/leads/status', { id: btn.dataset.leadSave, leadStatus: select.value }));
+  document.getElementById("market-search")?.addEventListener("input", applyMarketSearch);
+  paintTabs();
+  applyMarketSearch();
+  const PROP_ON_LABEL = { isVerified: "\u2713 Terverifikasi", isPublished: "\u2713 Terbit" };
+  const PROP_OFF_LABEL = { isVerified: "Verifikasi", isPublished: "Terbitkan" };
+  const PROP_ON_CLS = { isVerified: "bg-emerald-600 text-white hover:bg-emerald-700", isPublished: "bg-ink text-white hover:bg-pine-700" };
+  const PROP_OFF_CLS = { isVerified: "bg-amber-100 text-amber-800 hover:bg-amber-200", isPublished: "border border-sand bg-white text-stone-700 hover:border-gold-dark" };
+  function paintPropToggle(btn, on) {
+    const field = btn.dataset.field || "isVerified";
+    btn.dataset.on = String(on);
+    btn.setAttribute("aria-pressed", String(on));
+    btn.textContent = on ? PROP_ON_LABEL[field] : PROP_OFF_LABEL[field];
+    btn.className = `btn btn-sm ${on ? PROP_ON_CLS[field] : PROP_OFF_CLS[field]}`;
+  }
+  document.querySelectorAll("[data-prop-toggle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      const field = btn.dataset.field || "isVerified";
+      const nextOn = btn.dataset.on !== "true";
+      const name = btn.dataset.name || "properti ini";
+      const fieldLabel = field === "isVerified" ? "verifikasi" : "publikasi (/sewa)";
+      const ok = await askConfirm(
+        nextOn ? "Aktifkan status ini?" : "Nonaktifkan status ini?",
+        `${name} akan ${nextOn ? "mengaktifkan" : "menonaktifkan"} ${fieldLabel}. Perubahan langsung tercermin pada data properti.`
+      );
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        await patchJson("/api/admin/properti/status", { id: btn.dataset.id, [field]: nextOn });
+        paintPropToggle(btn, nextOn);
+        toast(`Status ${fieldLabel} ${name} diperbarui.`);
+      } catch (err) {
+        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
+      } finally {
+        btn.disabled = false;
+      }
     });
   });
-
-  document.querySelectorAll<HTMLButtonElement>('[data-booking-save]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const select = document.querySelector<HTMLSelectElement>(`[data-booking-status-select="${btn.dataset.bookingSave}"]`);
+  document.querySelectorAll("[data-lead-save]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      const select = document.querySelector(`[data-lead-status-select="${btn.dataset.leadSave}"]`);
       if (!select) return;
-      handleAction(btn, () => patchJson('/api/admin/sewa-bookings/status', { id: btn.dataset.bookingSave, bookingStatus: select.value }));
+      const name = btn.dataset.name || "lead ini";
+      const ok = await askConfirm("Simpan status lead?", `${name} akan diubah menjadi \u201C${LEAD_LABEL_CLIENT[select.value] || select.value}\u201D.`);
+      if (!ok) return;
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "Menyimpan\u2026";
+      try {
+        await patchJson("/api/admin/leads/status", { id: btn.dataset.leadSave, leadStatus: select.value });
+        const row = btn.closest("tr");
+        paintPill(row?.querySelector("[data-lead-pill]") ?? null, LEAD_LABEL_CLIENT[select.value] || select.value, LEAD_PILL_CLIENT[select.value] || LEAD_PILL_CLIENT.NEW);
+        flashSaved(btn);
+        toast(`Status lead ${name} disimpan.`);
+      } catch (err) {
+        btn.textContent = original;
+        btn.disabled = false;
+        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
+      }
     });
+  });
+  document.querySelectorAll("[data-booking-save]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      const select = document.querySelector(`[data-booking-status-select="${btn.dataset.bookingSave}"]`);
+      if (!select) return;
+      const name = btn.dataset.name || "booking ini";
+      const ok = await askConfirm("Simpan status booking?", `${name} akan diubah menjadi \u201C${BOOKING_LABEL_CLIENT[select.value] || select.value}\u201D.`);
+      if (!ok) return;
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "Menyimpan\u2026";
+      try {
+        await patchJson("/api/admin/sewa-bookings/status", { id: btn.dataset.bookingSave, bookingStatus: select.value });
+        const row = btn.closest("tr");
+        paintPill(row?.querySelector("[data-booking-pill]") ?? null, BOOKING_LABEL_CLIENT[select.value] || select.value, BOOKING_PILL_CLIENT[select.value] || BOOKING_PILL_CLIENT.PENDING);
+        flashSaved(btn);
+        toast(`Status booking ${name} disimpan.`);
+      } catch (err) {
+        btn.textContent = original;
+        btn.disabled = false;
+        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
+      }
+    });
+  });
+  const propModal = document.getElementById("prop-edit-modal");
+  const propForm = document.getElementById("prop-edit-form");
+  const propMsg = document.getElementById("prop-edit-msg");
+  function setFormMsg(el, text, ok) {
+    if (!el) return;
+    el.className = `text-sm font-medium sm:col-span-2 ${ok ? "text-emerald-700" : "text-red-700"}`;
+    el.textContent = text;
+  }
+  function openPropModal(id) {
+    const p = propertyEditData.find((item) => item.id === id);
+    if (!p || !propForm) return;
+    propForm.querySelector('input[name="id"]').value = p.id;
+    propForm.querySelector('[name="name"]').value = p.name;
+    propForm.querySelector('[name="kostCategory"]').value = p.kostCategory;
+    propForm.querySelector('[name="distanceToCampusKm"]').value = p.distanceToCampusKm != null ? String(p.distanceToCampusKm) : "";
+    propForm.querySelector('[name="address"]').value = p.address;
+    propForm.querySelector('[name="district"]').value = p.district;
+    propForm.querySelector('[name="ownerName"]').value = p.ownerName;
+    propForm.querySelector('[name="ownerWhatsapp"]').value = p.ownerWhatsapp;
+    propForm.querySelector('[name="description"]').value = p.description;
+    propForm.querySelector('[name="generalFacilitiesText"]').value = p.generalFacilities.join(", ");
+    propForm.querySelector('[name="rulesText"]').value = p.rules.join("\n");
+    const titleEl = document.getElementById("prop-edit-title");
+    if (titleEl) titleEl.textContent = p.name;
+    propMsg?.classList.add("hidden");
+    propModal?.classList.remove("hidden");
+    propModal?.classList.add("flex");
+  }
+  function closePropModal() {
+    propModal?.classList.add("hidden");
+    propModal?.classList.remove("flex");
+  }
+  document.querySelectorAll("[data-prop-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => openPropModal(btn.dataset.propEdit || btn.getAttribute("data-prop-edit") || ""));
+  });
+  document.querySelectorAll("[data-close-prop-edit]").forEach((btn) => btn.addEventListener("click", closePropModal));
+  propModal?.addEventListener("click", (e) => {
+    if (e.target === propModal) closePropModal();
+  });
+  propForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById("prop-edit-submit");
+    const fd = new FormData(propForm);
+    const payload = {
+      id: String(fd.get("id") || ""),
+      name: String(fd.get("name") || ""),
+      kostCategory: String(fd.get("kostCategory") || ""),
+      distanceToCampusKm: String(fd.get("distanceToCampusKm") || ""),
+      address: String(fd.get("address") || ""),
+      district: String(fd.get("district") || ""),
+      ownerName: String(fd.get("ownerName") || ""),
+      ownerWhatsapp: String(fd.get("ownerWhatsapp") || ""),
+      description: String(fd.get("description") || ""),
+      generalFacilities: String(fd.get("generalFacilitiesText") || ""),
+      rules: String(fd.get("rulesText") || "")
+    };
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Menyimpan\u2026";
+    }
+    try {
+      const res = await fetch("/api/admin/properti/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || "Gagal menyimpan properti.");
+      const editBtn = propForm.querySelector('input[name="id"]');
+      const row = document.querySelector(`[data-prop-edit="${payload.id}"]`)?.closest("tr");
+      if (row) {
+        const nameCell = row.querySelector("[data-prop-name-cell]");
+        const districtCell = row.querySelector("[data-prop-district-cell]");
+        if (nameCell) nameCell.textContent = json.property.name;
+        if (districtCell) districtCell.textContent = json.property.district;
+      }
+      const idx = propertyEditData.findIndex((item) => item.id === payload.id);
+      if (idx >= 0 && json.property) propertyEditData[idx] = { ...propertyEditData[idx], ...json.property };
+      setFormMsg(propMsg, "Detail properti tersimpan dan langsung tampil di /sewa.", true);
+      toast("Detail properti diperbarui di /sewa.");
+      setTimeout(closePropModal, 700);
+    } catch (err) {
+      setFormMsg(propMsg, err?.message || "Gagal menyimpan properti.", false);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Simpan ke /sewa";
+      }
+    }
+  });
+  const clusterModal = document.getElementById("cluster-modal");
+  const clusterForm = document.getElementById("cluster-form");
+  const clusterMsg = document.getElementById("cluster-msg");
+  const clusterTitleEl = document.getElementById("cluster-modal-title");
+  const fmtIDRClient = (n) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+  function paintClusterPreview() {
+    if (!clusterForm) return;
+    const base = Number(String(new FormData(clusterForm).get("basePrice") || "").replace(/[^\d]/g, ""));
+    const discount = Number(String(new FormData(clusterForm).get("discountAmount") || "").replace(/[^\d]/g, ""));
+    const preview = document.getElementById("cluster-final-preview");
+    if (preview) preview.textContent = base > 0 ? fmtIDRClient(Math.max(0, base - (Number.isFinite(discount) ? discount : 0))) : "\u2014";
+  }
+  clusterForm?.querySelector('[name="basePrice"]')?.addEventListener("input", paintClusterPreview);
+  clusterForm?.querySelector('[name="discountAmount"]')?.addEventListener("input", paintClusterPreview);
+  const CL_MAX_GALLERY = 5;
+  let clusterGallery = [];
+  const clPreviewsEl = document.getElementById("cl-gallery-previews");
+  function renderClusterGallery() {
+    if (!clPreviewsEl) return;
+    clPreviewsEl.innerHTML = "";
+    clusterGallery.forEach((src, idx) => {
+      const wrap = document.createElement("div");
+      wrap.className = "relative h-16 w-24 overflow-hidden rounded-lg ring-1 ring-stone-200";
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "";
+      img.className = "h-full w-full object-cover";
+      img.loading = "lazy";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("aria-label", "Hapus foto");
+      btn.dataset.clRemoveIndex = String(idx);
+      btn.className = "absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-sm leading-none text-white transition hover:bg-ink";
+      btn.textContent = "\u00d7";
+      wrap.appendChild(img);
+      wrap.appendChild(btn);
+      clPreviewsEl.appendChild(wrap);
+    });
+  }
+  clPreviewsEl?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-cl-remove-index]");
+    if (!btn) return;
+    clusterGallery.splice(Number(btn.dataset.clRemoveIndex), 1);
+    renderClusterGallery();
+  });
+  document.getElementById("cl-gallery-files")?.addEventListener("change", async (e) => {
+    const input = e.target;
+    const files = [...(input.files ?? [])];
+    if (files.length === 0) return;
+    const room = CL_MAX_GALLERY - clusterGallery.length;
+    if (room <= 0) {
+      toast("Maksimal 5 foto per paket.", false);
+      input.value = "";
+      return;
+    }
+    const picked = files.slice(0, room);
+    if (files.length > room) toast(`Maksimal 5 foto per paket \u2014 hanya ${room} foto yang ditambahkan.`, false);
+    for (const file of picked) {
+      try {
+        clusterGallery.push(await processImage(file));
+      } catch (err) {
+        toast(err?.message || "Foto tidak valid.", false);
+      }
+    }
+    renderClusterGallery();
+    input.value = "";
+  });
+  document.getElementById("cl-image-add-url")?.addEventListener("click", () => {
+    const urlInput = document.getElementById("cl-image-url");
+    const url = (urlInput?.value || "").trim();
+    if (!url) return;
+    if (clusterGallery.length >= CL_MAX_GALLERY) {
+      toast("Maksimal 5 foto per paket.", false);
+      return;
+    }
+    if (!/^https?:\/\//i.test(url)) {
+      toast("URL gambar tidak valid. Gunakan URL http/https.", false);
+      return;
+    }
+    clusterGallery.push(url);
+    if (urlInput) urlInput.value = "";
+    renderClusterGallery();
+  });
+  function openClusterModal(pkgId) {
+    if (!clusterForm) return;
+    clusterForm.reset();
+    clusterGallery = [];
+    const activeBox = clusterForm.querySelector('[name="isActive"]');
+    if (activeBox) activeBox.checked = true;
+    clusterMsg?.classList.add("hidden");
+    if (pkgId) {
+      const p = clusterEditData.find((item) => item.id === pkgId);
+      if (!p) return;
+      clusterForm.querySelector('input[name="id"]').value = p.id;
+      clusterForm.querySelector('[name="title"]').value = p.title;
+      clusterForm.querySelector('[name="totalRooms"]').value = String(p.totalRooms);
+      clusterForm.querySelector('[name="dpPercentage"]').value = String(p.dpPercentage);
+      clusterForm.querySelector('[name="basePrice"]').value = String(p.basePrice);
+      clusterForm.querySelector('[name="discountAmount"]').value = String(p.discountAmount);
+      clusterForm.querySelector('[name="promoBadge"]').value = p.promoBadge;
+      clusterForm.querySelector('[name="description"]').value = p.description;
+      clusterForm.querySelector('[name="facilitiesText"]').value = p.facilities.join(", ");
+      clusterForm.querySelector('[name="location"]').value = p.location || "";
+      clusterGallery = Array.isArray(p.images) ? [...p.images] : [];
+      if (activeBox) activeBox.checked = p.isActive;
+      if (clusterTitleEl) clusterTitleEl.textContent = `Edit: ${p.title}`;
+    } else {
+      clusterForm.querySelector('input[name="id"]').value = "";
+      if (clusterTitleEl) clusterTitleEl.textContent = "Tambah paket cluster";
+    }
+    renderClusterGallery();
+    paintClusterPreview();
+    clusterModal?.classList.remove("hidden");
+    clusterModal?.classList.add("flex");
+  }
+  function closeClusterModal() {
+    clusterModal?.classList.add("hidden");
+    clusterModal?.classList.remove("flex");
+  }
+  document.getElementById("cluster-add-btn")?.addEventListener("click", () => openClusterModal());
+  document.querySelectorAll("[data-cluster-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => openClusterModal(btn.getAttribute("data-cluster-edit") || ""));
+  });
+  document.querySelectorAll("[data-close-cluster-modal]").forEach((btn) => btn.addEventListener("click", closeClusterModal));
+  clusterModal?.addEventListener("click", (e) => {
+    if (e.target === clusterModal) closeClusterModal();
+  });
+  clusterForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById("cluster-submit");
+    const fd = new FormData(clusterForm);
+    const editingId = String(fd.get("id") || "");
+    const payload = {
+      title: String(fd.get("title") || ""),
+      totalRooms: Number(fd.get("totalRooms")),
+      basePrice: String(fd.get("basePrice") || ""),
+      discountAmount: String(fd.get("discountAmount") || ""),
+      dpPercentage: String(fd.get("dpPercentage") || ""),
+      promoBadge: String(fd.get("promoBadge") || ""),
+      description: String(fd.get("description") || ""),
+      location: String(fd.get("location") || ""),
+      images: clusterGallery,
+      facilities: String(fd.get("facilitiesText") || ""),
+      isActive: fd.get("isActive") === "on"
+    };
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Menyimpan\u2026";
+    }
+    try {
+      const url = editingId ? "/api/admin/cluster-packages/update" : "/api/admin/cluster-packages/create";
+      const body = editingId ? { id: editingId, ...payload } : payload;
+      const res = await fetch(url, { method: editingId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || "Gagal menyimpan paket cluster.");
+      sessionStorage.setItem("admin-toast", editingId ? "Paket cluster diperbarui \u2014 langsung tampil di /investasi." : "Paket cluster baru dibuat \u2014 langsung tampil di /investasi.");
+      window.location.reload();
+    } catch (err) {
+      setFormMsg(clusterMsg, err?.message || "Gagal menyimpan paket cluster.", false);
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Simpan Paket";
+      }
+    }
+  });
+  document.querySelectorAll("[data-cluster-toggle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      const nextOn = btn.dataset.on !== "true";
+      const name = btn.dataset.name || "paket ini";
+      const ok = await askConfirm(
+        nextOn ? "Aktifkan paket di /investasi?" : "Nonaktifkan paket di /investasi?",
+        `${name} akan ${nextOn ? "tampil kembali" : "disembunyikan"} di kalkulator ROI dan formulir brosur /investasi.`
+      );
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        await patchJson("/api/admin/cluster-packages/update", { id: btn.dataset.id, isActive: nextOn });
+        btn.dataset.on = String(nextOn);
+        btn.setAttribute("aria-pressed", String(nextOn));
+        btn.textContent = nextOn ? "Nonaktifkan" : "Aktifkan";
+        btn.className = `btn btn-sm ${nextOn ? "bg-stone-200 text-stone-700 hover:bg-stone-300" : "bg-emerald-600 text-white hover:bg-emerald-700"}`;
+        const statusCell = btn.closest("tr")?.querySelector("span");
+        if (statusCell) {
+          statusCell.className = `inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${nextOn ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"}`;
+          statusCell.textContent = nextOn ? "Aktif" : "Nonaktif";
+        }
+        toast(`Paket ${name} ${nextOn ? "diaktifkan" : "dinonaktifkan"} di /investasi.`);
+      } catch (err) {
+        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (clusterModal && !clusterModal.classList.contains("hidden")) closeClusterModal();
+    else if (propModal && !propModal.classList.contains("hidden")) closePropModal();
   });
 </script>

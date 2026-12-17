@@ -82,6 +82,7 @@ model Room {
   priceMonthly Int
   priceYearly  Int
   description  String?
+  location     String?
   imageUrl     String?
   images       String[]            @default([])
   facilities   String[]
@@ -98,7 +99,7 @@ model Booking {
   id              String        @id @default(cuid())
   bookingCode     String        @unique
   roomId          String
-  room            Room          @relation(fields: [roomId], references: [id])
+  room            Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
   tenantName      String
   tenantEmail     String
   tenantPhone     String
@@ -116,7 +117,7 @@ model Booking {
 model MaintenanceTicket {
   id          String   @id @default(cuid())
   roomId      String
-  room        Room     @relation(fields: [roomId], references: [id])
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
   title       String
   description String
   isResolved  Boolean  @default(false)
@@ -147,6 +148,7 @@ model ClusterPackage {
   dpPercentage   Decimal        @default(20) @db.Decimal(5, 2)
   promoBadge     String?
   description    String?
+  location       String?
   facilities     String[]
   images         String[]       @default([])
   isActive       Boolean        @default(true)
@@ -205,6 +207,10 @@ model KostRoom {
   priceMonthly       Int
   priceYearly        Int?
   roomSize           String?
+  roomType           String?
+  floor              Int?
+  description        String?
+  location           String?
   roomFacilities     String[]
   availabilityStatus RoomStatus    @default(AVAILABLE)
   images             String[]      @default([])
@@ -226,7 +232,7 @@ model RoomBooking {
   institutionOrCompany String?
   checkInDate          DateTime         @db.Date
   durationMonths       Int
-  totalAmount          BigInt
+  totalAmount          Int
   bookingStatus        BookingStatus    @default(PENDING)
   notes                String?
   createdAt            DateTime         @default(now())

@@ -2,6 +2,7 @@
 interface Pkg {
   id: string;
   title: string;
+  dpPercentage?: number;
 }
 
 interface Props {
@@ -9,20 +10,21 @@ interface Props {
 }
 
 const { packages } = Astro.props;
+const defaultDp = packages[0]?.dpPercentage ?? 20;
 const inputCls =
   'w-full rounded-xl border border-sand bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
 const labelCls = 'form-label';
 ---
 
-<section id="request-brosur" class="bg-cream/60 py-14 sm:py-20">
+<section id="request-brosur" class="bg-cream/60 py-8 sm:py-12">
   <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-    <div class="rounded-3xl border border-sand bg-white p-6 shadow-card sm:p-8" data-reveal>
+    <div class="rounded-3xl border border-sand bg-white p-5 shadow-card sm:p-7" data-reveal>
       <p class="eyebrow text-gold-dark">Request Brosur & Survei</p>
-      <h2 class="mt-2 font-display text-2xl font-semibold text-ink sm:text-3xl">Minta Brosur Paket & Jadwalkan Survei Lokasi</h2>
-      <p class="mt-2 text-sm text-stone-500">
+      <h2 class="mt-1.5 font-display text-xl font-semibold text-ink">Minta Brosur Paket & Jadwalkan Survei Lokasi</h2>
+      <p class="mt-1.5 text-xs text-stone-500">
         Tim sales kami akan mengirimkan brosur lengkap dan mengkonfirmasi jadwal survei via WhatsApp Anda.
       </p>
-      <form id="investor-lead-form" class="mt-6 grid gap-4 sm:grid-cols-2">
+      <form id="investor-lead-form" class="mt-5 grid gap-3 sm:grid-cols-2">
         <div>
           <label for="lead-name" class={labelCls}>Nama Lengkap *</label>
           <input id="lead-name" name="fullName" required placeholder="Nama Anda" class={inputCls} />
@@ -41,7 +43,7 @@ const labelCls = 'form-label';
         <div>
           <label for="lead-pay" class={labelCls}>Rencana Pembayaran</label>
           <select id="lead-pay" name="paymentMethod" class={inputCls}>
-            <option value="kpr">KPR (DP 20%)</option>
+            <option value="kpr">KPR (DP {defaultDp}%)</option>
             <option value="cash_keras">Cash Keras</option>
             <option value="cash_bertahap">Cash Bertahap</option>
           </select>
@@ -57,7 +59,7 @@ const labelCls = 'form-label';
         <button type="submit" class="btn btn-gold btn-lg sm:col-span-2">
           Kirim Request Brosur & Survei
         </button>
-        <p id="investor-lead-msg" class="hidden text-sm font-medium sm:col-span-2" role="status"></p>
+        <p id="investor-lead-msg" class="hidden text-xs font-medium sm:col-span-2" role="status"></p>
       </form>
     </div>
   </div>
@@ -65,11 +67,16 @@ const labelCls = 'form-label';
 
 <script>
   const form = document.getElementById('investor-lead-form') as HTMLFormElement | null;
+  const leadDateInput = document.getElementById('lead-date') as HTMLInputElement | null;
+  if (leadDateInput) {
+    const today = new Date();
+    leadDateInput.min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  }
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const msg = document.getElementById('investor-lead-msg') as HTMLParagraphElement | null;
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (msg) { msg.classList.remove('hidden'); msg.className = 'text-sm font-medium text-stone-500 sm:col-span-2'; msg.textContent = 'Mengirim data…'; }
+    if (msg) { msg.classList.remove('hidden'); msg.className = 'text-xs font-medium text-stone-500 sm:col-span-2'; msg.textContent = 'Mengirim data…'; }
     if (button) button.disabled = true;
     const payload = Object.fromEntries(new FormData(form).entries());
     if (!payload.clusterPackageId) delete payload.clusterPackageId;
@@ -82,10 +89,10 @@ const labelCls = 'form-label';
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Pengiriman gagal.');
-      if (msg) { msg.className = 'text-sm font-medium text-emerald-700 sm:col-span-2'; msg.textContent = 'Terima kasih! Data Anda tercatat — tim sales akan menghubungi via WhatsApp untuk brosur & jadwal survei.'; }
+      if (msg) { msg.className = 'text-xs font-medium text-emerald-700 sm:col-span-2'; msg.textContent = 'Terima kasih! Data Anda tercatat — tim sales akan menghubungi via WhatsApp untuk brosur & jadwal survei.'; }
       form.reset();
     } catch (err: any) {
-      if (msg) { msg.className = 'text-sm font-medium text-red-700 sm:col-span-2'; msg.textContent = err?.message || 'Terjadi kesalahan.'; }
+      if (msg) { msg.className = 'text-xs font-medium text-red-700 sm:col-span-2'; msg.textContent = err?.message || 'Terjadi kesalahan.'; }
     } finally {
       if (button) button.disabled = false;
     }

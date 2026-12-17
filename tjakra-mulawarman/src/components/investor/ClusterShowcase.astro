@@ -1,15 +1,33 @@
 ---
+import { formatIDRShort } from '../../lib/format';
+
 interface ClusterLike {
   name: string;
   address: string;
 }
 
+interface PkgLike {
+  title: string;
+  totalRooms: number;
+  discountAmount: number;
+  dpPercentage: number;
+  location?: string | null;
+  description?: string | null;
+  facilities?: string[];
+  images?: string[];
+}
+
 interface Props {
   clusters: ClusterLike[];
   waNumber: string;
+  packages?: PkgLike[];
 }
 
-const { clusters, waNumber } = Astro.props;
+const { clusters, waNumber, packages = [] } = Astro.props;
+
+const maxDiscount = packages.reduce((max, p) => Math.max(max, p.discountAmount), 0);
+const roomsLabel = packages.length ? [...new Set(packages.map((p) => p.totalRooms))].join(' & ') : null;
+const dpLabel = packages[0]?.dpPercentage ?? 20;
 
 const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHref: string }> = {
   'The Tjakra Mulawarman': {
@@ -33,13 +51,13 @@ const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHre
 };
 ---
 
-<section id="investor-cluster" class="scroll-mt-24 border-b border-sand bg-white py-14 sm:py-20">
-  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+<section id="investor-cluster" class="scroll-mt-24 border-b border-sand bg-white py-8 sm:py-12">
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
     <div data-reveal>
       <p class="flex items-center gap-3 eyebrow text-gold-dark">
         <span class="h-px w-8 bg-gold" /> Investasi Cluster — The Tjakra
       </p>
-      <h2 class="mt-3 max-w-2xl font-display text-3xl font-medium leading-tight tracking-tight text-ink sm:text-4xl">
+      <h2 class="mt-3 max-w-2xl font-display text-h2 font-medium">
         Tiga Cluster, Dua Jalur yang Jelas
       </h2>
       <p class="mt-3 max-w-2xl text-sm leading-relaxed text-stone-600">
@@ -49,28 +67,51 @@ const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHre
       </p>
     </div>
 
-    <div class="mt-10 grid gap-5 md:grid-cols-3">
+    <div class="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4 lg:gap-5">
       {
         clusters.map((c) => {
           const meta = META[c.name] ?? { tag: 'Cluster The Tjakra', desc: '', ctaLabel: 'Pelajari →', ctaHref: '/sewa' };
+          const isResidence = c.name === 'The Tjakra Kost Residence';
+          const leadPkg = isResidence ? packages[0] : undefined;
+          const coverImg = isResidence ? (packages.find((p) => p.images && p.images.length)?.images?.[0] ?? null) : null;
+          const cardLocation = leadPkg?.location?.trim() || c.address;
+          const desc = isResidence && leadPkg?.description?.trim()
+            ? leadPkg.description!.trim()
+            : isResidence && packages.length > 0
+              ? `Paket cluster investasi ${roomsLabel} kamar all-in di halaman ini: promo hemat hingga ${formatIDRShort(maxDiscount)}, DP ${dpLabel}% KPR, dikelola manajemen kos profesional.`
+              : meta.desc;
           const waMsg = encodeURIComponent(
             `Halo The Tjakra, saya ingin bertanya tentang cluster ${c.name} (${c.address}). Mohon info lengkapnya. Terima kasih.`
           );
           return (
-            <article class="flex flex-col rounded-3xl border border-sand bg-ivory p-6 shadow-card" data-reveal>
-              <span class="w-fit rounded-full bg-gold px-2.5 py-1 text-[11px] font-bold text-ink">{meta.tag}</span>
-              <h3 class="mt-4 font-display text-2xl font-semibold text-ink">{c.name}</h3>
-              <p class="mt-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-stone-400">{c.address}</p>
-              <p class="mt-3 flex-1 text-sm leading-relaxed text-stone-600">{meta.desc}</p>
-              <div class="mt-5 flex flex-wrap items-center gap-3">
-                <a href={meta.ctaHref} class="text-sm font-bold text-gold-dark hover:underline">
+            <article class="flex flex-col rounded-2xl border border-sand bg-ivory p-3 shadow-card sm:rounded-3xl sm:p-5" data-reveal>
+              {coverImg && <img src={coverImg} alt={`Foto ${c.name}`} loading="lazy" class="mb-2 h-16 w-full rounded-xl object-cover sm:mb-3 sm:h-32 sm:rounded-2xl" />}
+              <span class="w-fit rounded-full bg-gold px-2 py-0.5 text-[8px] font-bold text-ink sm:px-2.5 sm:py-1 sm:text-[10px]">{meta.tag}</span>
+              <h3 class="mt-1.5 line-clamp-2 font-display text-sm font-semibold text-ink sm:mt-3 sm:text-lg">{c.name}</h3>
+              <p class="mt-0.5 flex line-clamp-2 items-center gap-1 text-[8px] font-semibold uppercase tracking-[0.08em] text-stone-400 sm:mt-1 sm:gap-1.5 sm:text-[10px] sm:tracking-[0.14em]">
+                <svg class="h-2.5 w-2.5 shrink-0 text-gold-dark sm:h-[13px] sm:w-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z" /><circle cx="12" cy="10" r="2.6" /></svg>
+                <span class="line-clamp-2">{cardLocation}</span>
+              </p>
+              <p class="mt-1.5 line-clamp-4 flex-1 text-[8px] leading-snug text-stone-600 sm:mt-3 sm:text-xs sm:leading-relaxed sm:line-clamp-none">{desc}</p>
+              {isResidence && (leadPkg?.facilities?.length ?? 0) > 0 && (
+                <div class="mt-3 hidden flex-wrap gap-1.5 sm:flex">
+                  {(leadPkg?.facilities ?? []).slice(0, 4).map((f) => (
+                    <span class="rounded-full bg-cream px-2.5 py-1 text-[11px] font-medium text-stone-700 ring-1 ring-sand">{f}</span>
+                  ))}
+                  {(leadPkg?.facilities?.length ?? 0) > 4 && (
+                    <span class="rounded-full bg-cream px-2.5 py-1 text-[11px] font-medium text-gold-dark ring-1 ring-sand">+{(leadPkg?.facilities?.length ?? 0) - 4} lainnya</span>
+                  )}
+                </div>
+              )}
+              <div class="mt-2.5 flex flex-col gap-1 sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+                <a href={meta.ctaHref} class="text-xs font-bold text-gold-dark hover:underline sm:text-sm">
                   {meta.ctaLabel}
                 </a>
                 <a
                   href={`https://wa.me/${waNumber}?text=${waMsg}`}
                   target="_blank"
                   rel="noopener"
-                  class="text-sm font-semibold text-emerald-700 hover:underline"
+                  class="text-xs font-semibold text-emerald-700 hover:underline sm:text-sm"
                 >
                   Tanya via WhatsApp
                 </a>

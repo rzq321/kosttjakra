@@ -1,8 +1,10 @@
 ---
 import MainLayout from '../../layouts/MainLayout.astro';
 import AdminShell from '../../components/AdminShell.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
 import { prisma } from '../../lib/prisma';
 import { getAdminSession } from '../../lib/auth';
+import { formatDateID, relativeID } from '../../lib/format';
 
 const session = getAdminSession(Astro.cookies);
 if (!session) {
@@ -20,10 +22,12 @@ let newInvestorLeads = 0;
 let recentLeads: Awaited<ReturnType<typeof prisma.investorLead.findMany<{ include: { clusterPackage: true } }>>> = [];
 let pendingSewaBookings = 0;
 let unverifiedProperties = 0;
+let sewaRevenue = 0;
+let recentTickets: Awaited<ReturnType<typeof prisma.maintenanceTicket.findMany<{ include: { room: true } }>>> = [];
 let dbError: string | null = null;
 
 try {
-  [rooms, bookings, uncontactedVisits, totalVisits, openTickets, totalTickets, upcomingVisits, newInvestorLeads, recentLeads, pendingSewaBookings, unverifiedProperties] = await Promise.all([
+  const [roomsRes, bookingsRes, uncontactedRes, totalVisitsRes, openTicketsRes, totalTicketsRes, upcomingRes, newLeadsRes, recentLeadsRes, pendingSewaRes, unverifiedRes, sewaAggRes, recentTicketsRes] = await Promise.all([
     prisma.room.findMany({ orderBy: { roomNumber: 'asc' } }),
     prisma.booking.findMany({ include: { room: true }, orderBy: { createdAt: 'desc' } }),
     prisma.visitSchedule.count({ where: { isContacted: false } }),
@@ -43,7 +47,29 @@ try {
     }),
     prisma.roomBooking.count({ where: { bookingStatus: 'PENDING' } }),
     prisma.kostProperty.count({ where: { isVerified: false } }),
+    prisma.roomBooking.aggregate({
+      _sum: { totalAmount: true },
+      where: { bookingStatus: { in: ['CONFIRMED', 'CHECKED_IN'] } },
+    }),
+    prisma.maintenanceTicket.findMany({
+      include: { room: true },
+      orderBy: [{ isResolved: 'asc' }, { createdAt: 'desc' }],
+      take: 5,
+    }),
   ]);
+  rooms = roomsRes;
+  bookings = bookingsRes;
+  uncontactedVisits = uncontactedRes;
+  totalVisits = totalVisitsRes;
+  openTickets = openTicketsRes;
+  totalTickets = totalTicketsRes;
+  upcomingVisits = upcomingRes;
+  newInvestorLeads = newLeadsRes;
+  recentLeads = recentLeadsRes;
+  pendingSewaBookings = pendingSewaRes;
+  unverifiedProperties = unverifiedRes;
+  sewaRevenue = sewaAggRes._sum.totalAmount ? Number(sewaAggRes._sum.totalAmount) : 0;
+  recentTickets = recentTicketsRes;
 } catch (err: any) {
   console.error('[Prisma Error on /admin]:', err?.message || err);
   dbError = 'Gagal memuat data dari PostgreSQL. Periksa koneksi database Anda.';
@@ -69,6 +95,29 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
   month: 'long',
   year: 'numeric',
 });
+
+const waHref = (phone: string) => {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  else if (digits && !digits.startsWith('62')) digits = `62${digits}`;
+  return `https://wa.me/${digits}`;
+};
+
+const typeBreakdown = [...new Set(rooms.map((r) => r.type))].map((type) => {
+  const list = rooms.filter((r) => r.type === type);
+  const filled = list.filter((r) => r.status === 'OCCUPIED' || r.status === 'BOOKED').length;
+  return { type, total: list.length, available: list.filter((r) => r.status === 'AVAILABLE').length, rate: list.length ? Math.round((filled / list.length) * 100) : 0 };
+});
+
+const ATTENTION_ITEMS = [
+  { label: 'Reservasi langsung menunggu verifikasi', count: pendingCount, href: '/admin/reservasi', cta: 'Verifikasi' },
+  { label: 'Pengajuan sewa marketplace menunggu', count: pendingSewaBookings, href: '/admin/marketplace#booking-sewa', cta: 'Tinjau' },
+  { label: 'Investor lead baru dari /investasi', count: newInvestorLeads, href: '/admin/marketplace#investor-leads', cta: 'Hubungi' },
+  { label: 'Permintaan survei belum dihubungi', count: uncontactedVisits, href: '/admin/survei', cta: 'Jadwalkan' },
+  { label: 'Properti menunggu verifikasi (marketplace)', count: unverifiedProperties, href: '/admin/marketplace#properti', cta: 'Verifikasi' },
+  { label: 'Tiket perawatan belum selesai', count: openTickets, href: '/admin/perawatan', cta: 'Tangani' },
+].filter((item) => item.count > 0);
+const totalAttention = ATTENTION_ITEMS.reduce((sum, item) => sum + item.count, 0);
 
 const BOOKING_PILL_CLASSES: Record<string, string> = {
   PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/25',
@@ -99,15 +148,9 @@ const QUICK_LINKS = [
     }
 
     <section>
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p class="flex items-center gap-3 eyebrow text-gold-dark">
-            <span class="h-px w-8 bg-gold" /> Ringkasan
-          </p>
-          <h2 class="mt-2 font-display text-3xl font-medium tracking-tight text-ink">Ringkasan hunian</h2>
-        </div>
-        <p class="text-sm text-stone-500">{todayLabel}</p>
-      </div>
+      <PageHeader eyebrow="Ringkasan" title="Ringkasan hunian" description="Okupansi, pendapatan, dan seluruh antrean tindak lanjut dalam satu pandangan.">
+        <span class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-500 shadow-sm">{todayLabel}</span>
+      </PageHeader>
 
       <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-sand bg-white p-6 shadow-card">
@@ -153,8 +196,61 @@ const QUICK_LINKS = [
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
             </span>
           </div>
-          <p class="mt-3 font-display text-[26px] font-semibold leading-tight text-ink">{formatIDR(activeRevenue)}</p>
-          <p class="mt-2.5 text-xs text-stone-500">Terkonfirmasi &amp; check-in</p>
+          <p class="mt-3 font-display text-[26px] font-semibold leading-tight text-ink">{formatIDR(activeRevenue + sewaRevenue)}</p>
+          <p class="mt-2.5 text-xs leading-relaxed text-stone-500">
+            Langsung {formatIDR(activeRevenue)} · Marketplace /sewa {formatIDR(sewaRevenue)}
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-6 grid gap-6 lg:grid-cols-5">
+        <div class="overflow-hidden rounded-2xl border border-sand bg-white shadow-card lg:col-span-3">
+          <div class="flex items-center justify-between border-b border-sand px-6 py-4">
+            <h3 class="font-display text-lg font-medium tracking-tight text-ink">Perlu perhatian</h3>
+            <span class:list={['rounded-full px-2.5 py-1 text-[11px] font-extrabold', totalAttention > 0 ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/25' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/25']}>
+              {totalAttention > 0 ? `${totalAttention} tugas` : 'Bersih ✓'}
+            </span>
+          </div>
+          {
+            ATTENTION_ITEMS.length === 0 ? (
+              <p class="px-6 py-8 text-center text-sm text-stone-500">Tidak ada antrean menunggu. Semua reservasi, survei, leads, dan tiket sudah tertangani.</p>
+            ) : (
+              <ul class="divide-y divide-sand">
+                {ATTENTION_ITEMS.map((item) => (
+                  <li>
+                    <a href={item.href} class="group flex items-center gap-3 px-6 py-3.5 transition hover:bg-ivory/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/60">
+                      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold px-1 text-[13px] font-extrabold text-ink">{item.count}</span>
+                      <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink group-hover:text-gold-dark">{item.label}</span>
+                      <span class="shrink-0 text-xs font-bold text-gold-dark">{item.cta} →</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-sand bg-white shadow-card lg:col-span-2">
+          <div class="border-b border-sand px-6 py-4">
+            <h3 class="font-display text-lg font-medium tracking-tight text-ink">Okupansi per tipe kamar</h3>
+          </div>
+          <ul class="space-y-4 px-6 py-5">
+            {typeBreakdown.length === 0 && <li class="text-sm text-stone-500">Belum ada data kamar untuk dihitung.</li>}
+            {
+              typeBreakdown.map((t) => (
+                <li>
+                  <div class="flex items-baseline justify-between gap-3 text-sm">
+                    <span class="font-semibold text-ink">{t.type}</span>
+                    <span class="text-xs text-stone-500">{t.available} tersedia · {t.total} unit</span>
+                  </div>
+                  <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-cream" role="img" aria-label={`Okupansi ${t.type} ${t.rate}%`}>
+                    <div class="h-full rounded-full bg-gradient-to-r from-gold-dark to-gold-light" style={`width:${t.rate}%`}></div>
+                  </div>
+                  <p class="mt-1 text-[11px] font-semibold text-stone-400">{t.rate}% terisi/dipesan</p>
+                </li>
+              ))
+            }
+          </ul>
         </div>
       </div>
 
@@ -220,10 +316,70 @@ const QUICK_LINKS = [
                     <p class="truncate text-sm font-semibold text-ink">{v.visitorName}</p>
                     <p class="text-xs text-stone-500">{new Date(v.visitDate).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })} · WA {v.phone}</p>
                   </div>
-                  <span class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-600/25">Belum Dihubungi</span>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-600/25">Belum Dihubungi</span>
+                    <a href={waHref(v.phone)} target="_blank" rel="noopener" aria-label={`Chat WhatsApp dengan ${v.visitorName}`} class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.47-5.14-2.9-7.01A4.5 4.5 0 0 0 12.04 2Zm.01 18.1h-.01a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.23-8.23 2.2 0 4.27.86 5.74 2.33a8.17 8.17 0 0 1 2.5 5.89c0 4.54-3.7 8.23-8.23 8.23Zm4.52-6.16c-.25-.13-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12l-.7 1c-.13.19-.26.21-.5.07a9.8 9.8 0 0 1-2.91-1.8c-.24-.23-.47-.54-.66-.8-.08-.14-.02-.22.05-.28l.46-.55c.13-.16.17-.25.26-.41.08-.17.04-.29-.02-.4l-.83-2.03c-.2-.5-.44-.5-.68-.2l-.46.55c-.16.2-.41.5-.41 1.24 0 .73.53 1.43.6 1.53.08.1 1.05 1.6 2.53 2.25.35.15.63.24.84.31.35.11.67.1.92.06.28-.05.86-.35.98-.69.12-.34.12-.63.08-.69-.04-.06-.15-.09-.4-.22Z"/></svg>
+                    </a>
+                  </div>
                 </li>
               ))
             }
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <div class="overflow-hidden rounded-2xl border border-sand bg-white shadow-card">
+          <div class="flex items-center justify-between border-b border-sand px-6 py-4">
+            <h3 class="font-display text-xl font-medium tracking-tight text-ink">Perawatan Terbaru</h3>
+            <a href="/admin/perawatan" class="text-xs font-bold text-gold-dark underline decoration-gold decoration-2 underline-offset-4 transition hover:text-ink">Kelola tiket →</a>
+          </div>
+          <ul class="divide-y divide-sand">
+            {recentTickets.length === 0 && <li class="px-6 py-8 text-center text-sm text-stone-500">Belum ada tiket perawatan.</li>}
+            {
+              recentTickets.map((t) => (
+                <li class="flex items-center justify-between gap-3 px-6 py-3.5">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-ink">{t.title}</p>
+                    <p class="truncate text-xs text-stone-500">Kamar {t.room.roomNumber} · {t.room.type} · {relativeID(t.createdAt)}</p>
+                  </div>
+                  <span class:list={['shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', t.isResolved ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/25' : 'bg-amber-50 text-amber-700 ring-amber-600/25']}>
+                    {t.isResolved ? 'Selesai' : 'Belum Selesai'}
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-sand bg-white shadow-card">
+          <div class="flex items-center justify-between border-b border-sand px-6 py-4">
+            <h3 class="font-display text-xl font-medium tracking-tight text-ink">Aktivitas Terakhir</h3>
+          </div>
+          <ul class="divide-y divide-sand">
+            {
+              [...recentLeads.map((l) => ({ kind: 'Investor lead', label: l.fullName, detail: l.clusterPackage?.title || 'Belum menentukan paket', at: l.createdAt, href: '/admin/marketplace#investor-leads' })),
+               ...upcomingVisits.map((v) => ({ kind: 'Survei', label: v.visitorName, detail: formatDateID(v.visitDate), at: v.createdAt, href: '/admin/survei' })),
+               ...recentTickets.map((t) => ({ kind: 'Perawatan', label: t.title, detail: `Kamar ${t.room.roomNumber}`, at: t.createdAt, href: '/admin/perawatan' }))]
+                .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+                .slice(0, 5)
+                .map((item) => (
+                  <li>
+                    <a href={item.href} class="group flex items-center gap-3 px-6 py-3.5 transition hover:bg-ivory/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/60">
+                      <span class="shrink-0 rounded-full bg-cream px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-gold-dark">{item.kind}</span>
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-semibold text-ink group-hover:text-gold-dark">{item.label}</span>
+                        <span class="block truncate text-xs text-stone-500">{item.detail}</span>
+                      </span>
+                      <span class="shrink-0 text-[11px] font-semibold text-stone-400">{relativeID(item.at)}</span>
+                    </a>
+                  </li>
+                ))
+            }
+            {recentLeads.length === 0 && upcomingVisits.length === 0 && recentTickets.length === 0 && (
+              <li class="px-6 py-8 text-center text-sm text-stone-500">Belum ada aktivitas dari website publik.</li>
+            )}
           </ul>
         </div>
       </div>

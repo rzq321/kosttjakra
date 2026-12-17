@@ -1,0 +1,93 @@
+---
+interface Props {
+  variant?: 'tenant' | 'investor';
+}
+
+const { variant = 'tenant' } = Astro.props;
+
+const TENANT_FAQ = [
+  {
+    q: 'Bagaimana cara booking kamar di The Tjakra?',
+    a: 'Pilih kamar bertanda "Tersedia" di katalog, klik "Booking Kamar Ini", lalu lengkapi nama, nomor WhatsApp aktif, tanggal mulai huni, dan durasi. Anda langsung menerima kode reservasi — pengelola akan mengonfirmasi ketersediaan dan langkah pembayaran berikutnya via WhatsApp.',
+  },
+  {
+    q: 'Apakah bisa survei lokasi dulu sebelum booking?',
+    a: 'Bisa, dan sangat disarankan. Isi formulir "Jadwalkan Survei Lokasi" di bagian bawah halaman beranda dengan tanggal kunjungan pilihan Anda. Tim pengelola akan mengonfirmasi jadwal tersebut melalui WhatsApp sebelum hari kunjungan.',
+  },
+  {
+    q: 'Apa saja syarat dan ketentuan bagi calon penghuni?',
+    a: 'Calon penghuni berusia minimal 17 tahun (mahasiswa atau karyawan), membawa identitas diri (KTP/KTM), dan menyetujui tata tertib kawasan. Detail peraturan per kamar tersedia pada halaman detail properti di /sewa.',
+  },
+  {
+    q: 'Berapa biaya yang harus dibayar saat reservasi?',
+    a: 'Sistem menghitung estimasi total otomatis berdasarkan harga bulanan kamar dan durasi yang dipilih (paket tahunan mengikuti harga tahunan kamar). Rincian final — termasuk uang muka bila ada — dikonfirmasi pengelola setelah kode reservasi terbit, tanpa biaya perantara.',
+  },
+  {
+    q: 'Apakah The Tjakra bebas banjir?',
+    a: 'The Tjakra berada di Jl. Mulawarman Raya, Tembalang–Banyumanik — kawasan dataran tinggi Kota Semarang yang kering dan sejuk, jauh dari titik banjir langganan.',
+  },
+];
+
+const INVESTOR_FAQ = [
+  {
+    q: 'Apa itu cluster investasi The Tjakra Kost Residence?',
+    a: 'Paket kepemilikan cluster kos berisi 12 atau 20 kamar all-in di Jl. Mulawarman Raya, Tembalang–Banyumanik, Semarang. Unit dikelola manajemen kos profesional sehingga pemilik menerima pendapatan sewa tanpa mengurus operasional harian.',
+  },
+  {
+    q: 'Bagaimana skema pembayaran dan DP-nya?',
+    a: 'Tersedia tiga jalur: cash keras, cash bertahap, dan KPR dengan DP mengikuti paket aktif yang tercantum pada kalkulator di halaman ini. Promo dan besaran diskon yang berlaku saat ini juga tampil pada kartu paket — angka final dituangkan dalam penawaran resmi tim sales setelah simulasi disesuaikan dengan profil Anda.',
+  },
+  {
+    q: 'Berapa potensi passive income-nya?',
+    a: 'Gunakan kalkulator simulasi ROI di halaman ini: atur harga sewa per kamar, tingkat okupansi, dan management fee untuk melihat estimasi pendapatan bersih bulanan/tahunan serta gross dan net yield terhadap harga paket.',
+  },
+  {
+    q: 'Apakah bisa survei lokasi cluster terlebih dahulu?',
+    a: 'Bisa. Isi formulir "Minta Brosur & Jadwalkan Survei" — tim sales akan mengirimkan brosur lengkap dan mengonfirmasi jadwal survei lokasi via WhatsApp Anda.',
+  },
+  {
+    q: 'Apa bedanya halaman /investasi dengan /sewa?',
+    a: '/investasi khusus penjualan unit cluster bagi investor. Pencarian dan penyewaan kamar satuan harian/bulanan/tahunan untuk mahasiswa dan karyawan ada di /sewa (The Tjakra Mulawarman).',
+  },
+];
+
+const items = variant === 'investor' ? INVESTOR_FAQ : TENANT_FAQ;
+const sectionId = variant === 'investor' ? 'faq-investor' : 'faq';
+---
+
+<section id={sectionId} class="scroll-mt-24 bg-white py-8 sm:py-12">
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <div class="grid gap-10 lg:grid-cols-12">
+      <div class="lg:col-span-4" data-reveal>
+        <p class="flex items-center gap-3 eyebrow text-gold-dark">
+          <span class="h-px w-8 bg-gold" aria-hidden="true" /> Tanya Jawab
+        </p>
+        <h2 class="mt-4 font-display text-h2 font-medium">
+          {variant === 'investor' ? 'Pertanyaan investor.' : 'Sering ditanyakan.'}
+        </h2>
+        <p class="mt-3 max-w-sm text-sm leading-relaxed text-stone-600">
+          {variant === 'investor'
+            ? 'Tidak menemukan jawaban yang Anda cari? Tim sales kami siap membantu lewat WhatsApp.'
+            : 'Belum menemukan jawaban? Pengelola The Tjakra siap membantu lewat WhatsApp pada jam operasional 08:00–20:00 WIB.'}
+        </p>
+      </div>
+      <div class="lg:col-span-8" data-reveal>
+        <div class="divide-y divide-sand rounded-3xl border border-sand bg-ivory shadow-card">
+          {
+            items.map((item, i) => (
+              <details class="group px-4 py-4 sm:px-6 sm:py-5" open={i === 0}>
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-left font-semibold tracking-tight text-ink transition hover:text-gold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sand bg-white text-gold-dark transition group-open:rotate-45" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  </span>
+                </summary>
+                <p class="mt-2 max-w-2xl text-xs leading-relaxed text-stone-600">{item.a}</p>
+              </details>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
