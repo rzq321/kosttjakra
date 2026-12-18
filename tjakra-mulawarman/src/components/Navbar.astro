@@ -1,52 +1,64 @@
 ---
+import { adminWaLink, ADMIN_WHATSAPP_INTL } from '../lib/whatsapp';
+
 interface Props {
   variant?: 'tenant' | 'investor';
 }
 
 const { variant = 'tenant' } = Astro.props;
 const isInvestor = variant === 'investor';
+const isHome = Astro.url.pathname === '/';
 
 const NAV_LINKS = isInvestor
   ? [
       { label: 'Beranda', href: '/' },
-      { label: 'Investasi Cluster', href: '/investasi' },
+      { label: 'Investasi', href: '/investasi' },
       { label: 'Simulasi ROI', href: '#simulasi-roi' },
+      { label: 'Sewa Kos', href: '/kost' },
       { label: 'Blog', href: '/blog' },
-      { label: 'Lokasi', href: '#lokasi' },
-      { label: 'Minta Brosur', href: '#request-brosur' },
     ]
   : [
       { label: 'Beranda', href: '/' },
-      { label: 'Investasi Cluster', href: '/investasi' },
-      { label: 'Tipe Kamar', href: '#pilihan-hunian' },
-      { label: 'Kamar & Harga', href: '#kamar' },
+      { label: 'Koleksi', href: isHome ? '#koleksi-hunian' : '/#koleksi-hunian' },
+      { label: 'Cluster & Peta', href: isHome ? '#direktori-cluster' : '/#direktori-cluster' },
+      { label: 'Investasi', href: '/investasi' },
+      { label: 'Sewa Kos', href: '/kost' },
       { label: 'Blog', href: '/blog' },
-      { label: 'Jadwal Survei', href: '#survei' },
     ];
+
+const waNavbarHref = adminWaLink('Halo The Tjakra, saya ingin menjadwalkan kunjungan atau konsultasi unit cluster & kamar kost.');
+const primaryHref = isInvestor ? '#request-brosur' : isHome ? '#konsultasi' : '/#konsultasi';
+const primaryLabel = isInvestor ? 'Minta Brosur' : 'Jadwalkan Kunjungan';
 ---
 
 <header
   id="site-header"
-  class="fixed inset-x-0 top-0 z-50 transition-all duration-300"
+  class="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#0F3D2E]/95 text-white backdrop-blur-md transition-all duration-300"
 >
   <div
-    class="nav-inner mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 transition-all duration-300 sm:px-4 lg:px-6"
+    class="nav-inner mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 transition-all duration-300 sm:px-6 lg:px-8"
   >
     <a href={isInvestor ? '/investasi' : '/'} class="group flex shrink-0 items-center gap-2.5" aria-label="The Tjakra Beranda">
-      <img src="/logo.png" alt="Logo THE TJAKRA" class="h-8 w-auto max-w-[150px] object-contain sm:h-9 sm:max-w-[190px]" />
+      <img src="/logo.png" alt="Logo THE TJAKRA" class="h-8 w-auto max-w-[140px] object-contain sm:h-9 sm:max-w-[175px]" />
     </a>
 
-    <nav class="hidden min-w-0 items-center gap-4 xl:flex 2xl:gap-6" aria-label="Navigasi utama">
+    <nav class="hidden min-w-0 items-center gap-1 lg:flex" aria-label="Navigasi utama">
       {
         NAV_LINKS.map((link) => {
           const sectionId = link.href.startsWith('#') ? link.href.slice(1) : null;
-          const pathActive = link.href === '/' ? Astro.url.pathname === '/' : link.href.startsWith('/') && Astro.url.pathname.startsWith(link.href);
+          const pathActive =
+            link.href === '/'
+              ? Astro.url.pathname === '/'
+              : link.href.startsWith('/') && !link.href.startsWith('/#') && Astro.url.pathname.startsWith(link.href);
           return (
             <a
               href={link.href}
               data-nav-section={sectionId ?? undefined}
               aria-current={pathActive ? 'page' : undefined}
-              class:list={['whitespace-nowrap text-[11px] font-semibold tracking-wide transition-colors hover:text-gold xl:text-xs', pathActive ? 'text-gold' : 'nav-muted']}
+              class:list={[
+                'whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium tracking-wide transition-colors hover:bg-white/10 hover:text-[#C5A059]',
+                pathActive ? 'bg-white/10 font-semibold text-[#C5A059] ring-1 ring-[#C5A059]/40' : 'text-white/85',
+              ]}
             >
               {link.label}
             </a>
@@ -55,29 +67,23 @@ const NAV_LINKS = isInvestor
       }
     </nav>
 
-    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+    <div class="flex shrink-0 items-center gap-2.5">
       <a
         href="/admin/login"
-        class="nav-muted hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors hover:text-gold xl:block"
+        class="hidden whitespace-nowrap border-r border-white/15 pr-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-[#C5A059] lg:block"
       >
         Portal Pengelola
       </a>
       <a
-        href="/kost"
-        class="hidden whitespace-nowrap rounded-full border border-gold px-3 py-1.5 text-[11px] font-bold text-gold transition hover:bg-gold hover:text-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 lg:block"
+        href={primaryHref}
+        class="hidden rounded-full border border-[#C5A059]/70 bg-[#165B45] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1F7358] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059] sm:inline-flex"
       >
-        Cari &amp; Sewa Kamar Kost →
-      </a>
-      <a
-        href={isInvestor ? '#request-brosur' : '#kamar'}
-        class="btn btn-gold nav-cta whitespace-nowrap"
-      >
-        {isInvestor ? 'Minta Brosur Cluster' : 'Booking Kamar'}
+        {primaryLabel}
       </a>
       <button
         id="mobile-menu-btn"
         type="button"
-        class="nav-fg flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 transition hover:border-gold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 xl:hidden"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 text-white transition hover:border-[#C5A059] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059] lg:hidden"
         aria-label="Buka menu navigasi"
         aria-expanded="false"
       >
@@ -88,86 +94,60 @@ const NAV_LINKS = isInvestor
     </div>
   </div>
 
-<div id="mobile-menu" class="hidden max-h-[calc(100dvh-56px)] overflow-y-auto bg-ink/97 backdrop-blur-md xl:hidden">
-    <nav class="mx-auto max-w-6xl space-y-0.5 px-3 py-4 sm:px-4" aria-label="Navigasi seluler">
+  <div id="mobile-menu" class="hidden max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-white/10 bg-[#0F3D2E] lg:hidden">
+    <nav class="mx-auto max-w-6xl space-y-1 px-4 py-4 sm:px-6" aria-label="Navigasi seluler">
       {
-        NAV_LINKS.map((link) => (
-          <a
-            href={link.href}
-            class="mobile-nav-link block rounded-md px-3 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/5 hover:text-gold-light"
-          >
-            {link.label}
-          </a>
-        ))
+        NAV_LINKS.map((link) => {
+          const pathActive =
+            link.href === '/'
+              ? Astro.url.pathname === '/'
+              : link.href.startsWith('/') && !link.href.startsWith('/#') && Astro.url.pathname.startsWith(link.href);
+          return (
+            <a
+              href={link.href}
+              class:list={[
+                'mobile-nav-link flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2 text-sm font-medium transition hover:bg-white/10 hover:text-[#C5A059]',
+                pathActive ? 'bg-white/10 font-semibold text-[#C5A059]' : 'text-white/90',
+              ]}
+            >
+              <span>{link.label}</span>
+              <span class="text-xs text-white/40" aria-hidden="true">→</span>
+            </a>
+          );
+        })
       }
       <a
-        href="/kost"
-        class="mobile-nav-link block rounded-md px-3 py-2 text-xs font-bold text-gold-light transition hover:bg-white/5 hover:text-white"
-      >
-        Cari &amp; Sewa Kamar Kost →
-      </a>
-      <a
         href="/admin/login"
-        class="mobile-nav-link block rounded-md px-3 py-1.5 text-xs font-semibold text-stone-400 transition hover:text-white"
+        class="mobile-nav-link flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white/75 transition hover:bg-white/10 hover:text-white"
       >
-        Portal Pengelola
+        <span>Portal Pengelola</span>
+        <span class="text-xs text-white/40" aria-hidden="true">→</span>
       </a>
-      <div class="mt-3 grid gap-1.5 border-t border-white/10 px-3 pt-3 sm:grid-cols-2">
+      <div class="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
         <a
-          href={isInvestor ? '#request-brosur' : '#kamar'}
-          class="mobile-nav-link btn btn-gold w-full"
+          href={primaryHref}
+          class="mobile-nav-link btn min-h-[44px] w-full border border-[#C5A059]/60 bg-[#165B45] px-2 text-xs text-white hover:bg-[#1F7358]"
         >
-          {isInvestor ? 'Minta Brosur Cluster' : 'Booking Kamar'}
+          {primaryLabel}
         </a>
-        <a href="https://wa.me/6281770609164" target="_blank" rel="noopener" class="mobile-nav-link btn btn-outline-light w-full">
-          WhatsApp Pengelola
+        <a href={waNavbarHref} target="_blank" rel="noopener" class="mobile-nav-link btn btn-outline-light min-h-[44px] w-full px-2 text-xs">
+          WhatsApp Resmi
         </a>
       </div>
-      <p class="px-3 pt-2 text-[11px] leading-relaxed text-stone-500">Jl. Mulawarman Raya, Tembalang – Banyumanik, Semarang · Setiap hari 08:00–20:00 WIB</p>
+      <p class="px-1 pt-2 text-[11px] leading-relaxed text-white/60">
+        Jl. Mulawarman Raya, Ring 1 UNDIP Tembalang · {ADMIN_WHATSAPP_INTL}
+      </p>
     </nav>
   </div>
 </header>
 
 <style>
-  #site-header {
-    --fg: #ffffff;
-    --muted: rgb(255 255 255 / 0.74);
-    background: linear-gradient(to bottom, rgb(12 20 23 / 0.55), rgb(12 20 23 / 0));
-  }
-  #site-header.nav-solid {
-    --fg: #101216;
-    --muted: #5b646c;
-    background: rgb(250 250 247 / 0.94);
-    backdrop-filter: blur(14px);
-    box-shadow: 0 1px 0 rgb(18 20 23 / 0.08), 0 12px 32px -18px rgb(18 20 23 / 0.25);
-  }
-  .nav-fg {
-    color: var(--fg);
-  }
-  .nav-muted {
-    color: var(--muted);
-  }
   #site-header.nav-compact .nav-inner {
-    height: 44px;
-  }
-  /* Tombol CTA di navbar: proporsional dengan navbar, tidak menjalar di mobile.
-     (.btn-sm terlalu kecil untuk label panjang, jadi dipakai .btn-base sebagai default.) */
-  #site-header .nav-cta {
-    min-height: 36px;
-    padding: 0.4rem 1rem;
-    font-size: 0.75rem;
-  }
-  @media (pointer: coarse) {
-    #site-header .nav-cta {
-      min-height: 44px;
-    }
+    height: 54px;
   }
   #site-header .nav-active {
-    color: #ac8650 !important;
-    text-decoration: underline;
-    text-decoration-color: #ac8650;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 6px;
+    color: #C5A059 !important;
+    background: rgb(255 255 255 / 0.1);
   }
 </style>
 
@@ -178,13 +158,12 @@ const NAV_LINKS = isInvestor
 
   const onScroll = () => {
     if (!header) return;
-    header.classList.toggle('nav-solid', window.scrollY > 32);
-    header.classList.toggle('nav-compact', window.scrollY > 240);
+    header.classList.toggle('nav-compact', window.scrollY > 180);
+    header.classList.toggle('shadow-lux', window.scrollY > 32);
   };
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
 
-  // Scrollspy: tandai tautan bagian yang sedang terlihat di viewport
   const spyLinks = [...document.querySelectorAll<HTMLElement>('[data-nav-section]')];
   if (spyLinks.length > 0 && 'IntersectionObserver' in window) {
     const spy = new IntersectionObserver(
@@ -224,6 +203,6 @@ const NAV_LINKS = isInvestor
     if (e.key === 'Escape' && mobileMenu && !mobileMenu.classList.contains('hidden')) setMobileMenu(false);
   });
   window.addEventListener('resize', () => {
-    if (window.innerWidth >= 1280 && mobileMenu && !mobileMenu.classList.contains('hidden')) setMobileMenu(false);
+    if (window.innerWidth >= 1024 && mobileMenu && !mobileMenu.classList.contains('hidden')) setMobileMenu(false);
   });
 </script>

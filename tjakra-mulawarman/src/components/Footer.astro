@@ -1,252 +1,122 @@
 ---
-const WA_LINK = 'https://wa.me/6281770609164?text=Halo%20The%20Tjakra%2C%20saya%20ingin%20bertanya%20tentang%20kamar%20kost%20eksklusif%20di%20Jl.%20Mulawarman%20Raya%2C%20Kota%20Semarang.';
+import { adminWaLink, ADMIN_WHATSAPP_INTL } from '../lib/whatsapp';
+
+interface Props {
+  showSurveyForm?: boolean;
+}
+
+const { showSurveyForm = false } = Astro.props;
+
+const WA_LINK = adminWaLink(
+  'Halo The Tjakra, saya ingin bertanya tentang investasi cluster & hunian kost eksklusif di Jl. Mulawarman Raya, Ring 1 UNDIP Tembalang.'
+);
 const IG_LINK = 'https://www.instagram.com/thetjakra_official';
 
 const NAVIGASI = [
   { label: 'Beranda', href: '/' },
-  { label: 'Cari Kos (/kost)', href: '/kost' },
   { label: 'Investasi Cluster', href: '/investasi' },
+  { label: 'Cari & Sewa Kos', href: '/kost' },
   { label: 'Blog & Edukasi', href: '/blog' },
-  { label: 'Jadwal Survei', href: '/#survei' },
+  { label: 'Jadwal Kunjungan', href: '/#konsultasi' },
 ];
 
-const inputClasses =
-  'w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs text-ink transition placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
-const labelClasses = 'form-label';
+const CLUSTERS_NAV = [
+  { label: 'The Tjakra Mulawarman', href: '/investasi/mulawarman' },
+  { label: 'The Tjakra Kost Residence', href: '/investasi/kost-residence' },
+  { label: 'The Tjakra Town House', href: '/investasi/town-house' },
+];
 ---
 
-<!-- CTA / JADWAL SURVEI -->
-<section id="survei" class="scroll-mt-20 py-6 sm:py-10">
-  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-    <div class="grid items-start gap-8 lg:grid-cols-12">
-      <div class="lg:col-span-6" data-reveal>
-        <p class="flex items-center gap-3 eyebrow text-gold-dark">
-           Kunjungi Kami
+{showSurveyForm && (
+  <section id="survei" class="scroll-mt-20 py-10">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div class="rounded-3xl border border-sand bg-white p-6 shadow-card">
+        <p class="eyebrow text-[#C5A059]">Kunjungan Lokasi</p>
+        <h2 class="mt-2 font-display text-h2 font-medium text-ink">Jadwalkan Survei Lokasi</h2>
+        <p class="mt-2 text-sm text-stone-600">
+          Gunakan formulir konsultasi atau hubungi WhatsApp resmi kami di {ADMIN_WHATSAPP_INTL}.
         </p>
-        <h2 class="mt-4 font-display text-h1 font-medium">
-          Kenalan lebih jauh dengan The Tjakra.
-        </h2>
-        <p class="mt-4 max-w-lg text-xs leading-relaxed text-stone-600">
-          Lihat langsung kamar kostnya, rasakan suasananya, lalu putuskan dengan tenang.
-          Tim pengelola The Tjakra akan mendampingi kunjungan Anda ke lokasi.
-        </p>
-
-        <ul class="mt-6 grid max-w-lg gap-3 text-xs sm:grid-cols-2">
-          <li class="flex items-start gap-3">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-gold-dark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4 14 12.6c-.3-.2-.7-.1-.9.2l-.7 1c-1.2-.7-2.3-1.8-3-3l1-.7c.3-.2.4-.6.2-.9L8.8 5.7c-.2-.3-.6-.4-.9-.2L6.3 6.6C5.6 7.2 5.3 8 5.5 8.9c.7 3.3 3.5 6.1 6.8 6.8.9.2 1.7-.1 2.3-.8l1.1-1.6c.2-.3.1-.7-.2-.9Z" opacity=".9"/></svg>
-            </span>
-            <span>
-              <span class="block font-bold text-ink">WhatsApp Pengelola</span>
-              <a href={WA_LINK} target="_blank" rel="noopener" class="text-stone-600 underline decoration-gold decoration-2 underline-offset-4 transition hover:text-gold-dark">
-                +62 817-7060-9164
-              </a>
-            </span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-gold-dark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor" stroke="none" /></svg>
-            </span>
-            <span>
-              <span class="block font-bold text-ink">Instagram</span>
-              <a href={IG_LINK} target="_blank" rel="noopener" class="text-stone-600 underline decoration-gold decoration-2 underline-offset-4 transition hover:text-gold-dark">
-                @thetjakra_official
-              </a>
-            </span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-gold-dark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-            </span>
-            <span>
-              <span class="block font-bold text-ink">Jam Operasional</span>
-              <span class="text-stone-600">Senin–Minggu · 08:00–20:00 WIB</span>
-            </span>
-          </li>
-          <li class="flex items-start gap-3 sm:col-span-2">
-            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-gold-dark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
-            </span>
-            <span>
-              <span class="block font-bold text-ink">Alamat</span>
-              <span class="text-stone-600">
-                Jl. Mulawarman Raya, Kel. Pedalangan / Kramas, Kec. Banyumanik – Tembalang, Kota Semarang, Jawa Tengah 50268
-              </span>
-            </span>
-          </li>
-        </ul>
-
-        <div class="mt-6 flex flex-wrap gap-1.5 pt-3">
-          {['Pengelolaan On-Site', 'CCTV 24 Jam', 'Smart Door Lock', 'Bebas Banjir'].map((badge) => (
-            <span class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-600">
-              {badge} <span class="text-gold-dark">✓</span>
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div class="lg:col-span-6" data-reveal>
-        <div class="rounded-3xl border border-sand bg-white p-5 shadow-lux sm:p-7">
-          <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Formulir Kunjungan</p>
-          <h3 class="mt-2 font-display text-xl font-medium tracking-tight text-ink">Jadwalkan Survei Lokasi</h3>
-          <p class="mt-1.5 text-xs text-stone-500">
-            Isi formulir berikut tim kami akan mengonfirmasi jadwal Anda lewat WhatsApp.
-          </p>
-
-          <form id="visit-form" class="mt-5 space-y-3">
-            <div class="grid gap-2.5 sm:grid-cols-2">
-              <div>
-                <label class={labelClasses} for="visit-name">Nama Lengkap</label>
-                <input id="visit-name" type="text" name="visitorName" required placeholder="Nama Anda" class={inputClasses} />
-              </div>
-              <div>
-                <label class={labelClasses} for="visit-phone">Nomor WhatsApp</label>
-                <input id="visit-phone" type="tel" name="phone" required placeholder="0812xxxxxxxx" class={inputClasses} />
-              </div>
-            </div>
-            <div>
-              <label class={labelClasses} for="visit-date">Tanggal Kunjungan</label>
-              <input id="visit-date" type="date" name="visitDate" required class={inputClasses} />
-            </div>
-            <div>
-              <label class={labelClasses} for="visit-notes">Catatan</label>
-              <input
-                id="visit-notes"
-                type="text"
-                name="notes"
-                placeholder="Mis. ingin survei tipe Mezzanine jam 15.00"
-                class={inputClasses}
-              />
-            </div>
-            <p id="visit-feedback" class="hidden rounded-lg p-3 text-sm"></p>
-            <button
-              type="submit"
-              id="visit-submit-btn"
-              class="btn btn-dark btn-lg w-full"
-            >
-              Kirim Jadwal Survei
-            </button>
-          </form>
-        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
+)}
 
-<!-- FOOTER -->
-<footer class="relative overflow-hidden bg-pine text-stone-200">
-  <div class="mx-auto max-w-6xl px-4 pb-6 pt-10 sm:px-6 sm:pt-12 lg:px-8">
-    <div class="grid gap-8 lg:grid-cols-12">
-      <div class="space-y-5 lg:col-span-5">
-        <a href="#beranda" class="flex items-center gap-3">
-          <span class="leading-tight">
-            <span class="block font-display text-lg font-semibold tracking-wide text-white">THE TJAKRA</span>
-            <span class="block text-[10px] font-semibold uppercase tracking-[0.32em] text-stone-500">Rumah Kost Eksklusif · Semarang</span>
+<footer class="relative overflow-hidden bg-[#0F3D2E] text-stone-200">
+  <div class="mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6 sm:pb-10 sm:pt-14 lg:px-8">
+    <div class="grid gap-10 lg:grid-cols-12">
+      <div class="space-y-4 lg:col-span-5">
+        <a href="/" class="inline-block">
+          <span class="block font-display text-xl font-semibold tracking-wide text-white">THE TJAKRA</span>
+          <span class="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.28em] text-[#C5A059]">
+            Ring 1 UNDIP Tembalang · Semarang
           </span>
         </a>
-        <p class="max-w-md text-sm leading-relaxed text-stone-400">
-          The Tjakra adalah rumah kost terkelola profesional di Kota Semarang dilengkapi sistem keamanan pintar,
-          parkir luas, dan manajemen tata graha di lokasi.
+        <p class="max-w-md text-sm leading-relaxed text-stone-300">
+          Kawasan hunian &amp; investasi rumah kost eksklusif 3 lantai di Jl. Mulawarman Raya, Tembalang, Semarang —
+          dikelola profesional dengan fasilitas smart living, area parkir luas, dan EV charging.
         </p>
-        <a
-          href={WA_LINK}
-          target="_blank"
-          rel="noopener"
-          class="btn btn-outline-light"
-        >
-          Hubungi via WhatsApp →
-        </a>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <a href={WA_LINK} target="_blank" rel="noopener" class="btn btn-outline-light min-h-[44px]">
+            Chat WhatsApp →
+          </a>
+          <a href={IG_LINK} target="_blank" rel="noopener" class="text-xs font-semibold text-[#C5A059] underline decoration-[#C5A059]/60 underline-offset-4 hover:text-white">
+            @thetjakra_official
+          </a>
+        </div>
       </div>
 
       <nav class="lg:col-span-2" aria-label="Navigasi footer">
-        <h4 class="eyebrow text-gold">Navigasi</h4>
+        <h4 class="eyebrow text-[#C5A059]">Navigasi</h4>
         <ul class="mt-4 space-y-2.5 text-xs">
           {NAVIGASI.map((link) => (
             <li>
-              <a href={link.href} class="text-stone-400 transition hover:text-white">{link.label}</a>
+              <a href={link.href} class="text-stone-300 transition hover:text-white">{link.label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <nav class="lg:col-span-2" aria-label="Cluster The Tjakra">
+        <h4 class="eyebrow text-[#C5A059]">Cluster</h4>
+        <ul class="mt-4 space-y-2.5 text-xs">
+          {CLUSTERS_NAV.map((c) => (
+            <li>
+              <a href={c.href} class="text-stone-300 transition hover:text-white">{c.label}</a>
             </li>
           ))}
         </ul>
       </nav>
 
       <div class="lg:col-span-3">
-        <h4 class="eyebrow text-gold">Layanan Resmi</h4>
-        <ul class="mt-4 space-y-2.5 text-xs text-stone-400">
-          <li>
-            <a href={WA_LINK} target="_blank" rel="noopener" class="transition hover:text-white">+62 817-7060-9164</a>
-          </li>
-          <li>
-            <a href={IG_LINK} target="_blank" rel="noopener" class="transition hover:text-white">Instagram @thetjakra_official</a>
-          </li>
-          <li>Senin–Minggu: 08:00–20:00 WIB</li>
+        <h4 class="eyebrow text-[#C5A059]">Kantor Pemasaran</h4>
+        <ul class="mt-4 space-y-2.5 text-xs text-stone-300">
           <li class="leading-relaxed">
-            Jl. Mulawarman Raya, Tembalang – Banyumanik, Kota Semarang, Jawa Tengah 50268
+            Jl. Mulawarman Raya, Kel. Pedalangan / Kramas, Kec. Banyumanik – Tembalang, Kota Semarang, Jawa Tengah 50268
           </li>
+          <li>
+            <a href={WA_LINK} target="_blank" rel="noopener" class="font-semibold tabular-nums text-white transition hover:text-[#C5A059]">
+              WhatsApp: {ADMIN_WHATSAPP_INTL}
+            </a>
+          </li>
+          <li>
+            <a href={IG_LINK} target="_blank" rel="noopener" class="transition hover:text-white">
+              Instagram: @thetjakra_official
+            </a>
+          </li>
+          <li>Senin–Minggu · 08:00–20:00 WIB</li>
         </ul>
       </div>
     </div>
 
-    <p aria-hidden="true" class="pointer-events-none mt-8 select-none text-center font-display text-[18vw] font-semibold leading-none tracking-[0.08em] text-white/[0.04] lg:text-[11rem]">
-      TJAKRA
-    </p>
-
-    <div class="flex flex-col items-center justify-between gap-3 pt-5 text-[11px] text-stone-500 sm:flex-row">
-      <p>© 2026 The Tjakra Rumah Kost Semarang. All Rights Reserved.</p>
+    <div class="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/15 pt-6 text-[11px] text-stone-400 sm:flex-row">
+      <p>© 2026 The Tjakra Semarang. Seluruh hak cipta dilindungi.</p>
       <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-        <span>Kawasan Terkelola <span class="text-gold">✓</span></span>
-        <span>CCTV 24 Jam <span class="text-gold">✓</span></span>
-        <a href="/admin/login" class="font-semibold transition hover:text-white">Portal Pengelola</a>
+        <span>Legalitas SHM</span>
+        <span aria-hidden="true" class="text-[#C5A059]">·</span>
+        <span>Hands-Free Management</span>
+        <span aria-hidden="true" class="text-[#C5A059]">·</span>
+        <a href="/admin/login" class="font-semibold text-stone-300 transition hover:text-white">Portal Pengelola</a>
       </div>
     </div>
   </div>
 </footer>
-
-<script>
-  const visitForm = document.getElementById('visit-form') as HTMLFormElement;
-  const feedback = document.getElementById('visit-feedback');
-  const submitBtn = document.getElementById('visit-submit-btn') as HTMLButtonElement;
-
-  // Tanggal kunjungan tidak boleh di masa lalu
-  const visitDateInput = document.getElementById('visit-date') as HTMLInputElement | null;
-  if (visitDateInput) {
-    const today = new Date();
-    visitDateInput.min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  }
-
-  visitForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Mengirim...';
-    }
-    const formData = new FormData(visitForm);
-    const payload = Object.fromEntries(formData.entries());
-
-    try {
-      const res = await fetch('/api/visits/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error('Gagal mengirim jadwal survei. Coba lagi sebentar.');
-
-      if (feedback) {
-        feedback.className = 'rounded-lg p-3 text-sm bg-emerald-50 text-emerald-800 border border-emerald-200';
-        feedback.textContent = 'Jadwal survei terkirim! Pengelola kami akan mengonfirmasi via WhatsApp.';
-        feedback.classList.remove('hidden');
-      }
-      visitForm.reset();
-    } catch (err: any) {
-      if (feedback) {
-        feedback.className = 'rounded-lg p-3 text-sm bg-red-50 text-red-800 border border-red-200';
-        feedback.textContent = err?.message || 'Gagal mengirim jadwal survei. Coba lagi sebentar.';
-        feedback.classList.remove('hidden');
-      }
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Kirim Jadwal Survei';
-      }
-    }
-  });
-</script>

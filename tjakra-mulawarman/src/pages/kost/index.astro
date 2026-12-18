@@ -3,6 +3,7 @@ import MarketplaceLayout from '../../layouts/MarketplaceLayout.astro';
 import PropertyCard from '../../components/sewa/PropertyCard.astro';
 import MitraListingModal from '../../components/sewa/MitraListingModal.astro';
 import { prisma } from '../../lib/prisma';
+import { ensureDemoCatalog, DEMO_FALLBACK } from '../../lib/demoBootstrap';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -23,6 +24,7 @@ let properties: Properties = [];
 let dbError: string | null = null;
 
 try {
+  await ensureDemoCatalog(prisma);
   const where: any = { isPublished: true, isVerified: true };
   if (q) {
     where.OR = [
@@ -56,7 +58,15 @@ try {
   else if (sort === 'tersedia') properties = [...properties].sort((a, b) => availOf(b) - availOf(a) || minPriceOf(a) - minPriceOf(b));
 } catch (err: any) {
   console.error('[Prisma Error on /kost]:', err?.message || err);
-  dbError = 'Gagal memuat data kos dari database. Periksa koneksi database Anda.';
+  properties = (DEMO_FALLBACK.properties as any[]).filter((p) => {
+    if (q && !`${p.name} ${p.address} ${p.district}`.toLowerCase().includes(q.toLowerCase())) return false;
+    if (kategori && p.kostCategory !== kategori) return false;
+    if (Number.isFinite(maksJarakRaw) && maksJarakRaw > 0 && Number(p.distanceToCampusKm ?? 99) > maksJarakRaw) return false;
+    if (fasilitas && !(p.generalFacilities || []).includes(fasilitas)) return false;
+    if (hanyaTersedia && !(p.rooms || []).some((r: any) => r.availabilityStatus === 'AVAILABLE')) return false;
+    if (Number.isFinite(maksHargaRaw) && maksHargaRaw > 0 && !(p.rooms || []).some((r: any) => r.priceMonthly <= maksHargaRaw)) return false;
+    return true;
+  });
 }
 
 const totalAvailable = properties.reduce((sum, p) => sum + p.rooms.filter((r) => r.availabilityStatus === 'AVAILABLE').length, 0);
@@ -76,8 +86,18 @@ const ACTIVE_CHIPS = [
   ...(hanyaTersedia ? [filterChip('tersedia', 'Hanya kamar tersedia')] : []),
   ...(sort ? [filterChip('sort', `Urutan: ${sort === 'termurah' ? 'Harga terendah' : sort === 'termahal' ? 'Harga tertinggi' : 'Kamar tersedia terbanyak'}`)] : []),
 ];
+const activeAdvancedCount = [kategori, maksHargaRaw > 0 ? '1' : '', maksJarakRaw > 0 ? '1' : '', fasilitas, sort, hanyaTersedia ? '1' : ''].filter(Boolean).length;
+const quickHref = (overrides: Record<string, string | null>) => {
+  const next = new URLSearchParams(params.toString());
+  for (const [k, v] of Object.entries(overrides)) {
+    if (!v) next.delete(k);
+    else next.set(k, v);
+  }
+  const qs = next.toString();
+  return qs ? `/kost?${qs}` : '/kost';
+};
 const inputCls =
-  'w-full rounded-xl border border-sand bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
+  'w-full min-h-[42px] rounded-xl border border-sand bg-white px-3 py-2 text-base sm:text-sm text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
 const labelCls = 'form-label';
 
 const pageUrl = new URL('/kost', Astro.site ?? Astro.url.origin).toString();
@@ -98,46 +118,116 @@ const kostJsonLd = {
   jsonLd={kostJsonLd}
 >
   <section class="bg-pine text-white">
-    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-      <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+    <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8">
+      <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end md:gap-6">
         <div>
           <p class="eyebrow text-gold-light">Marketplace Kos · Tembalang, Semarang</p>
-          <h1 class="mt-3 max-w-2xl font-display text-h1 font-semibold">
+          <h1 class="mt-2 max-w-2xl font-display text-h1 font-semibold sm:mt-3">
             Temukan Kos Nyaman, Selangkah ke UNDIP
           </h1>
-          <p class="mt-3 max-w-xl text-sm text-stone-200 sm:text-base">
+          <p class="mt-2 max-w-xl text-xs leading-relaxed text-stone-200 sm:mt-3 sm:text-base">
             Kamar satuan bulanan &amp; tahunan dari The Tjakra Mulawarman serta mitra terverifikasi — dengan status
-            ketersediaan yang diperbarui real-time.
+            ketersediaan real-time.
           </p>
-          <p class="mt-5 text-[13px] font-semibold text-gold-light">
+          <p class="mt-3 text-xs font-semibold tabular-nums text-gold-light sm:mt-5 sm:text-[13px]">
             {properties.length} properti terverifikasi · {totalAvailable} kamar tersedia saat ini
           </p>
-          <div class="mt-4 flex flex-wrap gap-2">
-            {['Terverifikasi The Tjakra', 'Harga langsung tanpa perantara', 'Status kamar real-time'].map((badge) => (
-              <span class="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-stone-200">
+          <div class="thin-scroll -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+            {['Terverifikasi The Tjakra', 'Tanpa Perantara', 'Status Real-Time'].map((badge) => (
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[10px] font-bold text-stone-200 sm:py-1.5 sm:text-[11px]">
                 <span class="text-gold-light" aria-hidden="true">✓</span>{badge}
               </span>
             ))}
           </div>
         </div>
 
-        <div class="rounded-3xl border border-gold/40 bg-white/10 p-5 backdrop-blur md:max-w-xs">
-          <p class="eyebrow text-gold-light">Pemilik Kost Sekitar Tembalang?</p>
-          <p class="mt-1.5 text-xs leading-relaxed text-stone-200">
-            Titipkan properti kost Anda di katalog The Tjakra agar lebih cepat terisi.
-          </p>
-          <button type="button" data-open-mitra-modal class="btn btn-gold btn-lg mt-3 w-full">
-            + Titip Listing Mitra
+        <div class="flex items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-white/10 p-3.5 backdrop-blur sm:block sm:rounded-3xl sm:p-5 md:max-w-xs">
+          <div class="min-w-0">
+            <p class="eyebrow text-gold-light">Pemilik Kost Sekitar Tembalang?</p>
+            <p class="mt-1 hidden text-xs leading-relaxed text-stone-200 sm:block">
+              Titipkan properti kost Anda di katalog The Tjakra agar lebih cepat terisi.
+            </p>
+            <p class="mt-0.5 truncate text-[11px] text-stone-200 sm:hidden">Daftarkan kost mitra Anda di katalog</p>
+          </div>
+          <button type="button" data-open-mitra-modal class="btn btn-gold min-h-[44px] shrink-0 px-3.5 text-xs sm:mt-3 sm:w-full">
+            + Titip Listing
           </button>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-    <form method="get" action="/kost" class="rounded-3xl border border-sand bg-white p-4 shadow-card sm:p-5">
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="sm:col-span-2">
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <form method="get" action="/kost" class="rounded-2xl border border-sand bg-white p-3 shadow-card sm:rounded-3xl sm:p-5">
+      <!-- Bar Pencarian Ringkas (Selalu tampil 1 baris di mobile) -->
+      <div class="flex items-center gap-2 sm:hidden">
+        <div class="relative min-w-0 flex-1">
+          <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input
+            id="f-q-mobile"
+            type="search"
+            value={q}
+            placeholder="Cari kos atau area…"
+            aria-label="Pencarian kos"
+            class="min-h-[44px] w-full rounded-xl border border-sand bg-[#F8F6F1]/60 py-2 pl-9 pr-3 text-base text-ink placeholder:text-stone-400 focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          id="kost-filter-toggle"
+          aria-expanded="false"
+          aria-controls="kost-filter-panel"
+          class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-sand bg-[#F8F6F1] px-3 text-xs font-bold text-ink transition active:scale-[0.98]"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          <span>Filter</span>
+          {activeAdvancedCount > 0 && (
+            <span class="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#0F3D2E] px-1 text-[10px] font-bold text-white">
+              {activeAdvancedCount}
+            </span>
+          )}
+        </button>
+        <button type="submit" class="btn btn-dark min-h-[44px] shrink-0 rounded-xl px-4 text-xs">
+          Cari
+        </button>
+      </div>
+
+      <!-- Preset Cepat Horizontal di Mobile (1 baris geser, tidak memanjang ke bawah) -->
+      <div class="thin-scroll mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:hidden" aria-label="Filter cepat tipe kos">
+        <a
+          href={quickHref({ kategori: null })}
+          class:list={[
+            'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition',
+            !kategori ? 'bg-[#0F3D2E] text-white' : 'border border-sand bg-[#F8F6F1] text-stone-700',
+          ]}
+        >
+          Semua
+        </a>
+        {['PUTRA', 'PUTRI', 'CAMPUR'].map((kat) => (
+          <a
+            href={quickHref({ kategori: kategori === kat ? null : kat })}
+            class:list={[
+              'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition',
+              kategori === kat ? 'bg-[#0F3D2E] text-white' : 'border border-sand bg-[#F8F6F1] text-stone-700',
+            ]}
+          >
+            {kat === 'PUTRA' ? 'Putra' : kat === 'PUTRI' ? 'Putri' : 'Campur'}
+          </a>
+        ))}
+        <a
+          href={quickHref({ tersedia: hanyaTersedia ? null : '1' })}
+          class:list={[
+            'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition',
+            hanyaTersedia ? 'bg-[#0F3D2E] text-white' : 'border border-sand bg-[#F8F6F1] text-stone-700',
+          ]}
+        >
+          Tersedia Saja
+        </a>
+      </div>
+
+      <!-- Panel Filter Lengkap: Tersembunyi di mobile sampai tombol Filter diketuk (2 kolom rapat), selalu terbuka di desktop -->
+      <div id="kost-filter-panel" class="mt-3 hidden grid-cols-2 gap-2.5 border-t border-sand pt-3 sm:mt-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:border-t-0 sm:pt-0 lg:grid-cols-4">
+        <div class="hidden sm:col-span-2 sm:block">
           <label for="f-q" class={labelCls}>Pencarian</label>
           <input id="f-q" name="q" type="search" value={q} placeholder="Nama kos, jalan, atau area…" class={inputCls} />
         </div>
@@ -151,11 +241,11 @@ const kostJsonLd = {
           </select>
         </div>
         <div>
-          <label for="f-harga" class={labelCls}>Harga Maks. / Bulan (Rp)</label>
+          <label for="f-harga" class={labelCls}>Harga Maks. (Rp)</label>
           <input id="f-harga" name="maksHarga" type="number" min="0" step="50000" value={params.get('maksHarga') || ''} placeholder="cth. 1500000" class={inputCls} />
         </div>
         <div>
-          <label for="f-jarak" class={labelCls}>Jarak Maks. ke UNDIP (km)</label>
+          <label for="f-jarak" class={labelCls}>Jarak UNDIP (km)</label>
           <input id="f-jarak" name="maksJarak" type="number" min="0" step="0.1" value={params.get('maksJarak') || ''} placeholder="cth. 1.5" class={inputCls} />
         </div>
         <div>
@@ -166,25 +256,25 @@ const kostJsonLd = {
           </select>
         </div>
         <div>
-          <label for="f-sort" class={labelCls}>Urutkan Hasil</label>
+          <label for="f-sort" class={labelCls}>Urutkan</label>
           <select id="f-sort" name="sort" class={inputCls}>
-            <option value="" selected={sort === ''}>Rekomendasi (Terdekat)</option>
-            <option value="termurah" selected={sort === 'termurah'}>Harga Terendah</option>
-            <option value="termahal" selected={sort === 'termahal'}>Harga Tertinggi</option>
-            <option value="tersedia" selected={sort === 'tersedia'}>Kamar Tersedia Terbanyak</option>
+            <option value="" selected={sort === ''}>Terdekat</option>
+            <option value="termurah" selected={sort === 'termurah'}>Termurah</option>
+            <option value="termahal" selected={sort === 'termahal'}>Termahal</option>
+            <option value="tersedia" selected={sort === 'tersedia'}>Tersedia Terbanyak</option>
           </select>
         </div>
         <div class="flex items-end">
-          <label for="f-tersedia" class="flex h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl border border-sand bg-ivory px-3.5 text-sm font-semibold text-ink transition hover:border-gold">
+          <label for="f-tersedia" class="flex min-h-[42px] w-full cursor-pointer items-center gap-2 rounded-xl border border-sand bg-ivory px-3 text-xs font-semibold text-ink transition hover:border-gold sm:text-sm">
             <input id="f-tersedia" type="checkbox" name="tersedia" value="1" checked={hanyaTersedia} class="h-4 w-4 shrink-0 accent-[#C5A059]" />
-            Hanya kamar tersedia
+            <span class="truncate">Tersedia saja</span>
           </label>
         </div>
-        <div class="flex items-end gap-2">
-          <button type="submit" class="btn btn-dark btn-lg flex-1">
-            Terapkan Filter
+        <div class="col-span-2 flex items-center gap-2 pt-1 sm:col-span-2 lg:col-span-1 lg:items-end lg:pt-0">
+          <button type="submit" class="btn btn-dark min-h-[42px] flex-1 text-xs">
+            Terapkan
           </button>
-          <a href="/kost" class="btn btn-outline btn-lg">
+          <a href="/kost" class="btn btn-outline min-h-[42px] px-4 text-xs">
             Reset
           </a>
         </div>
@@ -192,15 +282,15 @@ const kostJsonLd = {
     </form>
 
     {hasActiveFilter && (
-      <div class="mt-4 flex flex-wrap items-center gap-2" aria-label="Filter aktif">
-        <span class="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Filter aktif:</span>
+      <div class="thin-scroll mt-3 flex items-center gap-2 overflow-x-auto pb-1 sm:mt-4 sm:flex-wrap sm:overflow-visible" aria-label="Filter aktif">
+        <span class="shrink-0 text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Aktif:</span>
         {ACTIVE_CHIPS.map((chip) => (
-          <a href={chip.href} class="inline-flex items-center gap-1.5 rounded-full bg-pine px-3 py-1.5 text-xs font-bold text-white transition hover:bg-pine-800 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60" aria-label={`Hapus filter ${chip.label}`}>
+          <a href={chip.href} class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-pine px-3 py-1.5 text-xs font-bold text-white transition hover:bg-pine-800 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60" aria-label={`Hapus filter ${chip.label}`}>
             {chip.label} <span aria-hidden="true" class="text-gold-light">×</span>
           </a>
         ))}
-        <a href="/kost" class="text-xs font-bold text-gold-dark underline underline-offset-4 hover:text-ink">Hapus semua</a>
-        <span class="ml-auto text-xs font-semibold text-stone-500" role="status">{properties.length} properti cocok · {totalAvailable} kamar tersedia</span>
+        <a href="/kost" class="shrink-0 text-xs font-bold text-gold-dark underline underline-offset-4 hover:text-ink">Hapus semua</a>
+        <span class="ml-auto shrink-0 text-xs font-semibold text-stone-500" role="status">{properties.length} properti · {totalAvailable} kamar</span>
       </div>
     )}
 
@@ -216,7 +306,7 @@ const kostJsonLd = {
           </p>
         </div>
       ) : (
-        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="mt-5 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {properties.map((p) => (
             <PropertyCard
               property={{
@@ -233,3 +323,31 @@ const kostJsonLd = {
 
   <MitraListingModal />
 </MarketplaceLayout>
+
+<script>
+  const filterForm = document.querySelector('form[action="/kost"]') as HTMLFormElement | null;
+  const toggleBtn = document.getElementById('kost-filter-toggle');
+  const panel = document.getElementById('kost-filter-panel');
+  const qMobile = document.getElementById('f-q-mobile') as HTMLInputElement | null;
+  const qDesktop = document.getElementById('f-q') as HTMLInputElement | null;
+
+  qMobile?.addEventListener('input', () => {
+    if (qDesktop) qDesktop.value = qMobile.value;
+  });
+  qDesktop?.addEventListener('input', () => {
+    if (qMobile) qMobile.value = qDesktop.value;
+  });
+  filterForm?.addEventListener('submit', () => {
+    if (qMobile && qDesktop && window.innerWidth < 640) {
+      qDesktop.value = qMobile.value;
+    }
+  });
+
+  toggleBtn?.addEventListener('click', () => {
+    if (!panel) return;
+    const isHidden = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !isHidden);
+    panel.classList.toggle('grid', isHidden);
+    toggleBtn.setAttribute('aria-expanded', String(isHidden));
+  });
+</script>

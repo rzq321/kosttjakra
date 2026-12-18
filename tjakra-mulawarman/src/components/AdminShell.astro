@@ -1,6 +1,7 @@
 ---
 import { prisma } from '../lib/prisma';
-import { canAccessAdminPath, getAdminSession, roleLabel } from '../lib/auth';
+import { canAccessAdminPath, getAdminSession, normalizeRole, roleLabel } from '../lib/auth';
+import { allowedSectionsForRole } from '../lib/adminExport';
 import { initialsOf } from '../lib/format';
 
 const session = ((Astro.locals as Record<string, any>).adminSession as ReturnType<typeof getAdminSession>) ?? getAdminSession(Astro.cookies);
@@ -98,6 +99,7 @@ const ADMIN_NAV: NavItem[] = [
 
 const VISIBLE_ADMIN_NAV = ADMIN_NAV.filter((item) => !session?.role || canAccessAdminPath(session.role, item.href));
 const NAV_GROUPS = [...new Set(VISIBLE_ADMIN_NAV.map((item) => item.group))];
+const EXPORT_SECTION_OPTIONS = allowedSectionsForRole(normalizeRole(session?.role));
 
 const isActive = (href: string) =>
   href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
@@ -114,12 +116,12 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
 
 <div class="min-h-screen bg-ivory">
   <!-- Sidebar desktop -->
-  <aside class="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col bg-ink text-white lg:flex">
-    <div class="flex items-center gap-3 px-6 pb-5 pt-6">
-      <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold font-display text-xl font-semibold text-ink shadow-card" aria-hidden="true">T</span>
+  <aside class="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-white/10 bg-[#0F3D2E] text-white lg:flex">
+    <div class="flex items-center gap-3 border-b border-white/10 px-5 pb-4 pt-5">
+      <img src="/THE%20TJAKRA.png" alt="Logo THE TJAKRA" class="h-11 w-auto shrink-0 object-contain" />
       <div class="min-w-0">
-        <p class="text-[9px] font-bold uppercase tracking-[0.3em] text-gold">The Tjakra · Semarang</p>
-        <p class="truncate font-display text-lg font-medium leading-tight tracking-tight">Panel Pengelola</p>
+        <p class="text-[9px] font-bold uppercase tracking-[0.26em] text-[#C5A059]">THE TJAKRA · SEMARANG</p>
+        <p class="truncate font-display text-base font-semibold leading-tight tracking-tight text-white">Panel Pengelola</p>
       </div>
     </div>
 
@@ -223,19 +225,25 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
   </div>
 
   <!-- Topbar mobile -->
-  <header class="sticky top-0 z-40 bg-ink text-white shadow-lux lg:hidden">
-    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-      <div class="min-w-0">
-        <p class="font-display text-lg font-medium leading-tight tracking-tight">Panel Pengelola</p>
-        <p class="text-[11px] text-stone-400">The Tjakra · Rumah Kost Semarang</p>
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#0F3D2E] text-white shadow-lux lg:hidden">
+    <div class="flex items-center justify-between gap-2 px-4 py-3 sm:px-6">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <img src="/THE%20TJAKRA.png" alt="Logo THE TJAKRA" class="h-9 w-auto shrink-0 object-contain" />
+        <div class="min-w-0">
+          <p class="truncate font-display text-base font-semibold leading-tight tracking-tight">Panel Pengelola</p>
+          <p class="truncate text-[10px] uppercase tracking-[0.16em] text-[#C5A059]">THE TJAKRA · Semarang</p>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        {totalAttention > 0 && (
-          <span class="rounded-full bg-gold px-2.5 py-1 text-[11px] font-extrabold text-ink" aria-label={`${totalAttention} tugas menunggu`}>
-            {totalAttention} tugas
-          </span>
-        )}
-        <a href="/" class="rounded-full border border-white/25 px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:border-gold hover:text-gold-light active:scale-[0.98]">Publik →</a>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          data-open-export-modal
+          class="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#C5A059]/60 bg-[#165B45] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#1F7358] active:scale-[0.98]"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+        <a href="/" class="rounded-full border border-white/25 px-3 py-1.5 text-[11px] font-bold text-white transition hover:border-gold hover:text-gold-light active:scale-[0.98]">Publik</a>
         <form method="POST" action="/api/auth/logout">
           <button type="submit" class="btn btn-gold btn-sm">Keluar</button>
         </form>
@@ -274,18 +282,26 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
           <span class="text-stone-300" aria-hidden="true">/</span>
           <span class="truncate font-bold text-ink" aria-current="page">{activeItem.label}</span>
         </nav>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
           {totalAttention > 0 ? (
             <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-600/25">
               <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-              {totalAttention} tugas menunggu tindak lanjut
+              {totalAttention} antrean
             </span>
           ) : (
             <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/25">
               <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-              Semua antrean bersih
+              Antrean bersih
             </span>
           )}
+          <button
+            type="button"
+            data-open-export-modal
+            class="inline-flex items-center gap-1.5 rounded-full bg-[#0F3D2E] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#165B45] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059]"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export Laporan
+          </button>
           <button
             type="button"
             class="quick-jump-trigger inline-flex items-center gap-2 rounded-full border border-sand bg-white px-3.5 py-2 text-xs font-bold text-stone-600 shadow-sm transition hover:border-gold-dark hover:text-ink active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
@@ -309,6 +325,82 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
         <p class="hidden lg:block">Perubahan status &amp; harga langsung tampil di website publik.</p>
       </div>
     </footer>
+  </div>
+</div>
+
+<!-- Export Laporan Modal -->
+<div id="export-modal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+  <div class="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-lux sm:p-7">
+    <div class="flex items-start justify-between gap-4 border-b border-sand pb-4">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.26em] text-[#C5A059]">Laporan Resmi The Tjakra</p>
+        <h3 id="export-modal-title" class="mt-1 font-display text-xl font-semibold text-ink">Export Laporan Excel &amp; PDF</h3>
+        <p class="mt-1 text-xs text-stone-500">Pilih bagian data dan rentang waktu, lalu unduh format `.xlsx` atau `.pdf`.</p>
+      </div>
+      <button type="button" data-close-export-modal aria-label="Tutup modal export" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-stone-400 transition hover:bg-cream hover:text-ink">&times;</button>
+    </div>
+
+    <form id="export-report-form" class="mt-4 space-y-4">
+      <div>
+        <label class="form-label" for="export-section">Bagian yang Ingin Diekspor</label>
+        <select id="export-section" name="section" class="field-input">
+          {EXPORT_SECTION_OPTIONS.map((opt) => (
+            <option value={opt.key}>{opt.label}</option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <span class="form-label">Preset Rentang Waktu</span>
+        <div class="thin-scroll flex gap-1.5 overflow-x-auto pb-1">
+          {[
+            { id: 'all', label: 'Semua Waktu' },
+            { id: 'today', label: 'Hari Ini' },
+            { id: '7d', label: '7 Hari' },
+            { id: 'month', label: 'Bulan Ini' },
+            { id: 'year', label: 'Tahun Ini' },
+          ].map((preset) => (
+            <button
+              type="button"
+              data-export-preset={preset.id}
+              class="export-preset-btn shrink-0 rounded-full border border-sand bg-[#F8F6F1] px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:border-[#0F3D2E] hover:text-[#0F3D2E]"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label" for="export-from">Dari Tanggal</label>
+          <input id="export-from" name="from" type="date" class="field-input" />
+        </div>
+        <div>
+          <label class="form-label" for="export-to">Sampai Tanggal</label>
+          <input id="export-to" name="to" type="date" class="field-input" />
+        </div>
+      </div>
+
+      <p id="export-status-msg" class="hidden rounded-xl border border-sand bg-[#F8F6F1] p-3 text-xs font-medium text-stone-700" role="status"></p>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button
+          type="button"
+          data-export-format="xlsx"
+          class="btn min-h-[44px] w-full bg-[#0F3D2E] text-white hover:bg-[#165B45]"
+        >
+          Download Excel (.xlsx)
+        </button>
+        <button
+          type="button"
+          data-export-format="pdf"
+          class="btn btn-gold min-h-[44px] w-full"
+        >
+          Download PDF (.pdf)
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -525,4 +617,126 @@ const todayLabel = new Date().toLocaleDateString('id-ID', {
     sessionStorage.removeItem('admin-toast');
     window.__adminToast(pendingToast);
   }
+
+  // Export Laporan (Excel .xlsx & PDF .pdf)
+  var exportModal = document.getElementById('export-modal');
+  var exportSectionEl = document.getElementById('export-section');
+  var exportFromEl = document.getElementById('export-from');
+  var exportToEl = document.getElementById('export-to');
+  var exportStatusMsg = document.getElementById('export-status-msg');
+
+  function openExportModal(defaultSection) {
+    if (defaultSection && exportSectionEl) {
+      var optExists = Array.from(exportSectionEl.options).some(function (o) { return o.value === defaultSection; });
+      if (optExists) exportSectionEl.value = defaultSection;
+    }
+    if (exportStatusMsg) exportStatusMsg.classList.add('hidden');
+    exportModal?.classList.remove('hidden');
+    exportModal?.classList.add('flex');
+  }
+  function closeExportModal() {
+    exportModal?.classList.add('hidden');
+    exportModal?.classList.remove('flex');
+  }
+
+  window.__openExportModal = openExportModal;
+  document.querySelectorAll('[data-open-export-modal]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      openExportModal(btn.getAttribute('data-export-default') || '');
+    });
+  });
+  document.querySelectorAll('[data-close-export-modal]').forEach(function (btn) {
+    btn.addEventListener('click', closeExportModal);
+  });
+  exportModal?.addEventListener('click', function (e) {
+    if (e.target === exportModal) closeExportModal();
+  });
+
+  function isoDateLocal(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  document.querySelectorAll('[data-export-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var p = btn.getAttribute('data-export-preset');
+      var now = new Date();
+      if (p === 'all') {
+        if (exportFromEl) exportFromEl.value = '';
+        if (exportToEl) exportToEl.value = '';
+      } else if (p === 'today') {
+        var t = isoDateLocal(now);
+        if (exportFromEl) exportFromEl.value = t;
+        if (exportToEl) exportToEl.value = t;
+      } else if (p === '7d') {
+        var start = new Date(now);
+        start.setDate(now.getDate() - 6);
+        if (exportFromEl) exportFromEl.value = isoDateLocal(start);
+        if (exportToEl) exportToEl.value = isoDateLocal(now);
+      } else if (p === 'month') {
+        var mStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        if (exportFromEl) exportFromEl.value = isoDateLocal(mStart);
+        if (exportToEl) exportToEl.value = isoDateLocal(now);
+      } else if (p === 'year') {
+        var yStart = new Date(now.getFullYear(), 0, 1);
+        if (exportFromEl) exportFromEl.value = isoDateLocal(yStart);
+        if (exportToEl) exportToEl.value = isoDateLocal(now);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-export-format]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      var fmt = btn.getAttribute('data-export-format') || 'xlsx';
+      var section = exportSectionEl ? exportSectionEl.value : 'all';
+      var from = exportFromEl ? exportFromEl.value : '';
+      var to = exportToEl ? exportToEl.value : '';
+
+      var qs = new URLSearchParams({ section: section, format: fmt });
+      if (from) qs.set('from', from);
+      if (to) qs.set('to', to);
+
+      var origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = fmt === 'pdf' ? 'Membuat PDF…' : 'Membuat Excel…';
+      if (exportStatusMsg) {
+        exportStatusMsg.className = 'rounded-xl border border-sand bg-[#F8F6F1] p-3 text-xs font-medium text-stone-700';
+        exportStatusMsg.textContent = 'Menyiapkan file laporan profesional…';
+        exportStatusMsg.classList.remove('hidden');
+      }
+
+      try {
+        var res = await fetch('/api/admin/export?' + qs.toString());
+        if (!res.ok) {
+          var errData = await res.json().catch(function () { return {}; });
+          throw new Error(errData.error || 'Gagal mengekspor laporan.');
+        }
+        var blob = await res.blob();
+        var disp = res.headers.get('Content-Disposition') || '';
+        var match = disp.match(/filename="([^"]+)"/);
+        var fileName = match ? match[1] : ('laporan-the-tjakra.' + fmt);
+        var dlUrl = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(dlUrl);
+        if (exportStatusMsg) {
+          exportStatusMsg.className = 'rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800';
+          exportStatusMsg.textContent = 'Berhasil mengunduh ' + fileName;
+        }
+        window.__adminToast('Laporan ' + fmt.toUpperCase() + ' berhasil diunduh.');
+      } catch (err) {
+        if (exportStatusMsg) {
+          exportStatusMsg.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700';
+          exportStatusMsg.textContent = (err && err.message) ? err.message : 'Gagal membuat file laporan.';
+        }
+        window.__adminToast((err && err.message) ? err.message : 'Export gagal.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    });
+  });
 </script>

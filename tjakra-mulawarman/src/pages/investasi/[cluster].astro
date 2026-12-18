@@ -9,8 +9,9 @@ import SiteplanGrid, { type SiteplanUnit } from '../../components/investor/Sitep
 import PromoBanner, { type PromoBannerItem } from '../../components/investor/PromoBanner.astro';
 import FaqSection from '../../components/public/FaqSection.astro';
 import { prisma } from '../../lib/prisma';
+import { ensureDemoCatalog, DEMO_FALLBACK } from '../../lib/demoBootstrap';
 import { CLUSTERS, CLUSTER_BY_SLUG } from '../../lib/clusters';
-import { ADMIN_WHATSAPP, normalizeWaNumber } from '../../lib/whatsapp';
+import { ADMIN_WHATSAPP, ADMIN_WHATSAPP_INTL, normalizeWaNumber } from '../../lib/whatsapp';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -36,6 +37,7 @@ let investorPackages: {
 }[] = [];
 
 try {
+  await ensureDemoCatalog(prisma);
   const rows = await prisma.clusterPackage.findMany({
     where: { isActive: true },
     orderBy: { totalRooms: 'asc' },
@@ -54,6 +56,7 @@ try {
   }));
 } catch (err: any) {
   console.error('[Prisma ClusterPackage Error on /investasi/[cluster]]:', err?.message || err);
+  investorPackages = DEMO_FALLBACK.packages;
 }
 
 let siteplanUnits: SiteplanUnit[] = [];
@@ -79,6 +82,7 @@ try {
   }));
 } catch (err: any) {
   console.error('[Prisma ClusterUnit Error on /investasi/[cluster]]:', err?.message || err);
+  siteplanUnits = DEMO_FALLBACK.units.filter((u) => u.clusterSlug === cluster.slug);
 }
 
 let activePromos: PromoBannerItem[] = [];
@@ -106,7 +110,7 @@ try {
     endDate: p.endDate,
   }));
 } catch {
-  activePromos = [];
+  activePromos = DEMO_FALLBACK.promos.filter((p) => !p.clusterSlug || p.clusterSlug === cluster.slug);
 }
 
 const INVESTOR_WA = normalizeWaNumber(ADMIN_WHATSAPP);
@@ -180,26 +184,26 @@ const clusterJsonLd = [
         <h1 class="mt-3 font-display text-display font-medium">{cluster.heroTitle}</h1>
         <p class="mt-4 max-w-2xl text-sm leading-relaxed text-white/85 sm:text-base">{cluster.heroSubtitle}</p>
 
-        <div class="mt-6 flex flex-wrap items-center gap-3">
-          <a href="#siteplan" class="btn btn-gold btn-lg">Lihat Siteplan Unit ({availableUnitsCount} Tersedia) ↓</a>
-          <a href="#simulasi-roi" class="btn btn-outline-light btn-lg backdrop-blur-sm">Simulasi ROI</a>
-          <a href="#request-brosur" class="btn btn-outline-light btn-lg backdrop-blur-sm">Minta Brosur</a>
+        <div class="mt-5 grid grid-cols-2 gap-2 sm:mt-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+          <a href="#siteplan" class="btn btn-gold col-span-2 min-h-[44px] text-xs sm:col-span-1 sm:px-5 sm:text-sm">Siteplan Unit ({availableUnitsCount} Tersedia) ↓</a>
+          <a href="#simulasi-roi" class="btn btn-outline-light min-h-[44px] text-xs backdrop-blur-sm sm:px-5 sm:text-sm">Simulasi ROI</a>
+          <a href="#request-brosur" class="btn btn-outline-light min-h-[44px] text-xs backdrop-blur-sm sm:px-5 sm:text-sm">Minta Brosur</a>
         </div>
 
-        <div class="mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
-          <div class="rounded-2xl border border-white/15 bg-white/5 px-4 py-3.5 backdrop-blur-sm">
-            <p class="font-display text-xl font-semibold text-gold-light">{cluster.priceRangeLabel}</p>
-            <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Estimasi Harga Unit</p>
+        <div class="mt-6 grid max-w-3xl grid-cols-3 gap-2 sm:mt-8 sm:gap-3">
+          <div class="rounded-2xl border border-white/15 bg-white/5 px-2.5 py-2.5 backdrop-blur-sm sm:px-4 sm:py-3.5">
+            <p class="font-display text-sm font-semibold tabular-nums text-gold-light sm:text-xl">{cluster.priceRangeLabel}</p>
+            <p class="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-white/70 sm:text-[11px]">Harga Unit</p>
           </div>
-          <div class="rounded-2xl border border-white/15 bg-white/5 px-4 py-3.5 backdrop-blur-sm">
-            <p class="font-display text-xl font-semibold text-gold-light">
-              {siteplanUnits.length > 0 ? `${availableUnitsCount} / ${siteplanUnits.length} Unit` : `${cluster.defaultRooms} Kamar`}
+          <div class="rounded-2xl border border-white/15 bg-white/5 px-2.5 py-2.5 backdrop-blur-sm sm:px-4 sm:py-3.5">
+            <p class="font-display text-sm font-semibold tabular-nums text-gold-light sm:text-xl">
+              {siteplanUnits.length > 0 ? `${availableUnitsCount}/${siteplanUnits.length} Unit` : `${cluster.defaultRooms} Kmr`}
             </p>
-            <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Ketersediaan Siteplan</p>
+            <p class="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-white/70 sm:text-[11px]">Siteplan</p>
           </div>
-          <div class="rounded-2xl border border-white/15 bg-white/5 px-4 py-3.5 backdrop-blur-sm">
-            <p class="font-display text-xl font-semibold text-gold-light">DP 20% KPR</p>
-            <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Cash / Bertahap / Bank</p>
+          <div class="rounded-2xl border border-white/15 bg-white/5 px-2.5 py-2.5 backdrop-blur-sm sm:px-4 sm:py-3.5">
+            <p class="font-display text-sm font-semibold tabular-nums text-gold-light sm:text-xl">DP 20%</p>
+            <p class="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-white/70 sm:text-[11px]">Cash / KPR</p>
           </div>
         </div>
 
@@ -241,14 +245,15 @@ const clusterJsonLd = [
       <div class="flex flex-col justify-between gap-8 md:flex-row md:items-start">
         <div class="max-w-md">
           <p class="font-display text-lg font-semibold text-white">{cluster.name} — Investasi</p>
-          <p class="mt-2 text-sm leading-relaxed text-stone-300/80">{cluster.address}</p>
+          <p class="mt-2 text-sm leading-relaxed text-stone-300/85">{cluster.address}</p>
+          <p class="mt-1 text-xs font-semibold tabular-nums text-gold-light">WhatsApp Resmi: {ADMIN_WHATSAPP_INTL}</p>
           <a
             href={`https://wa.me/${INVESTOR_WA}?text=${waMsg}`}
             target="_blank"
             rel="noopener"
             class="btn btn-outline-light mt-5"
           >
-            Tanya Sales via WhatsApp →
+            Chat Sales via WhatsApp →
           </a>
         </div>
         <nav aria-label="Cluster The Tjakra">

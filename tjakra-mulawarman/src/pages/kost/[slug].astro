@@ -3,6 +3,7 @@ import MarketplaceLayout from '../../layouts/MarketplaceLayout.astro';
 import StatusBadge from '../../components/sewa/StatusBadge.astro';
 import PropertyCard from '../../components/sewa/PropertyCard.astro';
 import { prisma } from '../../lib/prisma';
+import { ensureDemoCatalog, DEMO_FALLBACK } from '../../lib/demoBootstrap';
 import { formatIDR, formatIDRShort } from '../../lib/format';
 
 export const prerender = false;
@@ -14,13 +15,19 @@ let property: Awaited<ReturnType<typeof prisma.kostProperty.findUnique<{ include
 let dbError: string | null = null;
 
 try {
+  await ensureDemoCatalog(prisma);
   property = await prisma.kostProperty.findUnique({
     where: { slug: String(slug || '') },
     include: { rooms: { orderBy: { priceMonthly: 'asc' } } },
   });
 } catch (err: any) {
   console.error('[Prisma Error on /kost/[slug]]:', err?.message || err);
-  dbError = 'Gagal memuat detail kos dari database. Periksa koneksi database Anda.';
+  const fallbackProp = (DEMO_FALLBACK.properties as any[]).find((p) => p.slug === String(slug || ''));
+  if (fallbackProp) {
+    property = fallbackProp;
+  } else {
+    dbError = 'Gagal memuat detail kos dari database. Periksa koneksi database Anda.';
+  }
 }
 
 const isApproved = property && (property as any).approvalStatus !== 'PENDING' && (property as any).approvalStatus !== 'REJECTED';
@@ -67,7 +74,7 @@ const availableRooms = property ? property.rooms.filter((r) => r.availabilitySta
 const minAvailablePrice = availableRooms.length ? Math.min(...availableRooms.map((r) => r.priceMonthly)) : null;
 const minAnyPrice = property?.rooms.length ? Math.min(...property.rooms.map((r) => r.priceMonthly)) : null;
 const inputCls =
-  'w-full rounded-xl border border-sand bg-white px-3 py-2 text-sm text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
+  'w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-base sm:text-sm text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
 
 const accommodationJsonLd = property
   ? [
@@ -302,12 +309,20 @@ const accommodationJsonLd = property
               <h3 class="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500">Lokasi Properti</h3>
               <p class="mt-1.5 text-sm font-semibold leading-relaxed text-ink">{[property.address, property.district].filter(Boolean).join(' · ')}</p>
               {dist != null && <p class="text-[13px] text-stone-500">{dist.toLocaleString('id-ID')} km ke kampus UNDIP Tembalang</p>}
-              <iframe
-                src={mapEmbedUrl}
-                title={`Peta lokasi ${property.name}`}
-                class="mt-3 h-44 w-full rounded-xl border border-sand"
-                loading="lazy"
-              ></iframe>
+              <div class="relative mt-3 h-44 w-full overflow-hidden rounded-xl border border-sand bg-stone-100">
+                <img
+                  src={gallery.length ? gallery[0] : FALLBACK_IMAGES[0]}
+                  alt={`Pratinjau area ${property.name}`}
+                  class="absolute inset-0 h-full w-full object-cover opacity-75"
+                  loading="lazy"
+                />
+                <iframe
+                  src={mapEmbedUrl}
+                  title={`Peta lokasi ${property.name}`}
+                  class="relative z-10 h-full w-full border-0"
+                  loading="lazy"
+                ></iframe>
+              </div>
               <a href={mapLinkUrl} target="_blank" rel="noopener" class="mt-2.5 inline-block text-[13px] font-bold text-gold-dark underline decoration-gold underline-offset-2 hover:text-ink">Buka di Google Maps →</a>
             </div>
             <a href="#kamar" class="btn btn-gold btn-lg mt-5 w-full">

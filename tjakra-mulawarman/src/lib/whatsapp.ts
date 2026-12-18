@@ -1,4 +1,7 @@
-export const ADMIN_WHATSAPP = process.env.PUBLIC_WHATSAPP_ADMIN || '6281770609164';
+export const ADMIN_WHATSAPP = normalizeWaNumber(process.env.PUBLIC_WHATSAPP_ADMIN || '6287830023175');
+export const ADMIN_WHATSAPP_DISPLAY = '0878-3002-3175';
+export const ADMIN_WHATSAPP_INTL = '+62 878-3002-3175';
+export const ADMIN_WHATSAPP_TEL = '+62-878-3002-3175';
 
 export function normalizeWaNumber(raw: string): string {
   const digits = String(raw || '').replace(/\D/g, '');

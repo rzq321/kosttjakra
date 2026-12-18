@@ -1,5 +1,6 @@
 ---
 import FloatingActions from '../components/FloatingActions.astro';
+import { ADMIN_WHATSAPP_TEL } from '../lib/whatsapp';
 
 interface Props {
   title: string;
@@ -50,23 +51,21 @@ const extraJsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [
     <meta name="twitter:image" content={ogImage} />
     {
       !isAdminPage && (
-        <script is:inline type="application/ld+json">
-          {
-            "@context": "https://schema.org",
-            "@type": "LodgingBusiness",
-            "name": "The Tjakra Rumah Kost Semarang",
-            "description": "Rumah kost eksklusif & smart living di Jl. Mulawarman Raya, Tembalang - Banyumanik, Kota Semarang.",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Jl. Mulawarman Raya, Kel. Pedalangan / Kramas, Kec. Banyumanik – Tembalang",
-              "addressLocality": "Kota Semarang",
-              "postalCode": "50268",
-              "addressCountry": "ID"
-            },
-            "telephone": "+62-817-7060-9164",
-            "priceRange": "$$"
-          }
-        </script>
+    <script is:inline type="application/ld+json" set:html={JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'LodgingBusiness',
+      name: 'The Tjakra Rumah Kost Semarang',
+      description: 'Rumah kost eksklusif & smart living di Jl. Mulawarman Raya, Tembalang - Banyumanik, Kota Semarang.',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: 'Jl. Mulawarman Raya, Kel. Pedalangan / Kramas, Kec. Banyumanik – Tembalang',
+        addressLocality: 'Kota Semarang',
+        postalCode: '50268',
+        addressCountry: 'ID',
+      },
+      telephone: ADMIN_WHATSAPP_TEL,
+      priceRange: '$$',
+    })} />
       )
     }
     {
@@ -143,7 +142,7 @@ const extraJsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [
         }
       }
       /* iOS Safari: font input <16px memicu auto-zoom saat fokus — paksa minimal 16px di mobile/tablet */
-      @media (max-width: 1023px) {
+      @media (max-width: 1023px), (pointer: coarse) {
         input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
         select,
         textarea {
@@ -207,6 +206,14 @@ const extraJsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [
       .btn-gold:hover {
         background: #d8ba7c;
       }
+      .btn-emerald {
+        background: #0f3d2e;
+        color: #fff;
+        box-shadow: 0 10px 30px -14px rgb(15 61 46 / 0.45);
+      }
+      .btn-emerald:hover {
+        background: #165b45;
+      }
       .btn-dark {
         background: #0f3d2e;
         color: #fff;
@@ -264,16 +271,10 @@ const extraJsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [
       /* Tombol kartu katalog (kolom padat di mobile): mengecil proporsional agar muat */
       @media (max-width: 639px) {
         .btn.btn-card {
-          min-height: 36px;
-          padding-inline: 0.4rem;
-          font-size: 10px;
+          min-height: 38px;
+          padding-inline: 0.5rem;
+          font-size: 11px;
           line-height: 1.15;
-        }
-      }
-      /* CTA besar membentang penuh di mobile agar mudah disentuh */
-      @media (max-width: 639px) {
-        .btn-lg {
-          width: 100%;
         }
       }
       /* ==== Tipografi label terpadu ==== */
@@ -345,7 +346,7 @@ const extraJsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [
       </style>
     </noscript>
   </head>
-  <body class="bg-ivory text-ink font-sans antialiased">
+  <body class="bg-[#F8F6F1] text-ink font-sans antialiased">
     <a
       href="#konten"
       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-gold focus:px-5 focus:py-2.5 focus:text-sm focus:font-bold focus:text-ink focus:shadow-lux"

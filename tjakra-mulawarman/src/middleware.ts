@@ -58,7 +58,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
       session.rbacRole = normalizeRole(user.role);
       session.name = session.name || user.name;
     } catch {
-      effectiveRole = 'MANAGER';
+      if (isApi) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return context.redirect('/admin/login');
     }
   }
 

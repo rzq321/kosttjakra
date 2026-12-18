@@ -49,6 +49,7 @@ export function canAccessAdminPath(rawRole: string | null | undefined, pathname:
       pathname.startsWith('/api/admin/cluster-units') ||
       pathname.startsWith('/api/admin/promos') ||
       pathname.startsWith('/api/admin/blog') ||
+      pathname.startsWith('/api/admin/export') ||
       pathname.startsWith('/api/visits/status')
     ) {
       return true;
@@ -73,7 +74,8 @@ export function canAccessAdminPath(rawRole: string | null | undefined, pathname:
       pathname.startsWith('/api/tickets') ||
       pathname.startsWith('/api/visits/status') ||
       pathname.startsWith('/api/admin/properti') ||
-      pathname.startsWith('/api/admin/sewa-bookings')
+      pathname.startsWith('/api/admin/sewa-bookings') ||
+      pathname.startsWith('/api/admin/export')
     ) {
       return true;
     }
@@ -115,7 +117,7 @@ export function verifySessionToken(token: string | undefined): AdminSession | nu
       userId: String(parsed.userId),
       email: String(parsed.email),
       role,
-      rbacRole: role ? normalizeRole(role) : 'super_admin',
+      rbacRole: role ? normalizeRole(role) : 'restricted',
       name: parsed.name ? String(parsed.name) : undefined,
     };
   } catch {

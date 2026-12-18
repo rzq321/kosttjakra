@@ -13,10 +13,13 @@ const errorParam = Astro.url.searchParams.get('error');
 <MainLayout title="Login Portal Pengelola — The Tjakra">
   <div class="flex min-h-screen items-center justify-center bg-ink p-4">
     <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-lux">
-      <div class="border-b border-gold/40 bg-ink px-6 py-6 text-white sm:px-8 sm:py-8">
-        <p class="text-[10px] font-bold uppercase tracking-[0.32em] text-gold">The Tjakra · Semarang</p>
-        <h1 class="mt-2 font-display text-xl font-medium tracking-tight sm:text-2xl">Portal Manajemen Pengelola</h1>
-        <p class="mt-1 text-xs text-stone-400">Rumah Kost Eksklusif The Tjakra · Rumah Kost Semarang</p>
+      <div class="flex items-center gap-3.5 border-b border-gold/40 bg-[#0F3D2E] px-6 py-6 text-white sm:px-8 sm:py-7">
+        <img src="/THE%20TJAKRA.png" alt="Logo THE TJAKRA" class="h-12 w-auto shrink-0 object-contain" />
+        <div class="min-w-0">
+          <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-[#C5A059]">THE TJAKRA · SEMARANG</p>
+          <h1 class="mt-1 font-display text-xl font-medium tracking-tight sm:text-2xl">Portal Manajemen Pengelola</h1>
+          <p class="mt-0.5 text-xs text-stone-300">Rumah Kost Eksklusif &amp; Investasi Cluster</p>
+        </div>
       </div>
 
       <form method="POST" action="/api/auth/login" class="space-y-4 p-6 sm:p-8">

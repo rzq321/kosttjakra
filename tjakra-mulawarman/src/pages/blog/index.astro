@@ -1,6 +1,7 @@
 ---
 import MarketplaceLayout from '../../layouts/MarketplaceLayout.astro';
 import { prisma } from '../../lib/prisma';
+import { ensureDemoCatalog, DEMO_FALLBACK } from '../../lib/demoBootstrap';
 import { formatDateID } from '../../lib/format';
 
 export const prerender = false;
@@ -13,6 +14,7 @@ let articles: Awaited<ReturnType<typeof prisma.article.findMany>> = [];
 let dbError: string | null = null;
 
 try {
+  await ensureDemoCatalog(prisma);
   const where: any = { is_published: true };
   if (q) {
     where.OR = [
@@ -30,7 +32,11 @@ try {
   });
 } catch (err: any) {
   console.error('[Prisma Error on /blog]:', err?.message || err);
-  dbError = 'Artikel sedang disiapkan. Pastikan migrasi database terbaru sudah dijalankan.';
+  articles = (DEMO_FALLBACK.articles as any[]).filter((a) => {
+    if (category && a.category !== category) return false;
+    if (q && !`${a.title} ${a.excerpt} ${a.content_md}`.toLowerCase().includes(q.toLowerCase())) return false;
+    return true;
+  });
 }
 
 const categories = [...new Set(articles.map((a) => a.category).filter(Boolean))];
@@ -65,24 +71,24 @@ const blogJsonLd = {
   </section>
 
   <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-    <form method="get" action="/blog" class="flex flex-col gap-3 rounded-3xl border border-sand bg-white p-4 shadow-card sm:flex-row sm:items-center">
+    <form method="get" action="/blog" class="grid grid-cols-[1fr_auto] gap-2 rounded-2xl border border-sand bg-white p-3 shadow-card sm:flex sm:items-center sm:gap-3 sm:rounded-3xl sm:p-4">
       <input
         type="search"
         name="q"
         value={q}
         placeholder="Cari judul atau topik artikel…"
-        class="field-input flex-1"
+        class="field-input col-span-2 sm:col-span-1 sm:flex-1"
         aria-label="Cari artikel"
       />
-      {categories.length > 0 && (
-        <select name="kategori" class="field-input sm:w-52" aria-label="Filter kategori artikel">
+      {categories.length > 0 ? (
+        <select name="kategori" class="field-input min-w-0 sm:w-52" aria-label="Filter kategori artikel">
           <option value="">Semua Kategori</option>
           {categories.map((cat) => (
             <option value={cat} selected={category === cat}>{cat}</option>
           ))}
         </select>
-      )}
-      <button type="submit" class="btn btn-dark btn-lg sm:w-auto">Cari</button>
+      ) : <span class="hidden sm:hidden" />}
+      <button type="submit" class="btn btn-dark min-h-[42px] px-5 sm:w-auto">Cari</button>
     </form>
 
     {

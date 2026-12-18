@@ -63,7 +63,7 @@ const PILL_BASE =
           <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="visit-search" type="search" placeholder="Cari nama, nomor WhatsApp, atau catatan survei…" class="w-full rounded-full border border-sand bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" aria-label="Cari jadwal survei" />
         </div>
-        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status survei">
+        <div class="thin-scroll flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Filter status survei">
         {
           [
             { value: 'ALL', label: `Semua (${visits.length})` },
@@ -73,7 +73,7 @@ const PILL_BASE =
             <button
               type="button"
               data-visit-filter={f.value}
-              class="visit-filter-btn rounded-full px-4 py-2 text-xs font-bold tracking-wide transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              class="visit-filter-btn shrink-0 rounded-full px-4 py-2 text-xs font-bold tracking-wide transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
               {f.label}
             </button>
@@ -103,12 +103,12 @@ const PILL_BASE =
               </p>
               <p class="text-xs text-stone-500">WhatsApp: {v.phone}</p>
               {v.notes && <p class="mt-3 border-l-2 border-gold pl-3 text-sm italic leading-relaxed text-stone-600">“{v.notes}”</p>}
-              <div class="mt-auto flex flex-wrap gap-2 pt-5">
+              <div class="mt-auto grid grid-cols-2 gap-2 pt-5 sm:flex sm:flex-wrap">
                 <a
                   href={waLink(v)}
                   target="_blank"
                   rel="noopener"
-                  class="btn btn-sm bg-emerald-600 text-white hover:bg-emerald-700"
+                  class="btn min-h-[44px] bg-emerald-600 text-white hover:bg-emerald-700 sm:min-h-[34px] sm:btn-sm"
                 >
                   Chat WhatsApp
                 </a>
@@ -116,7 +116,7 @@ const PILL_BASE =
                   type="button"
                   data-visit-id={v.id}
                   data-contacted={String(v.isContacted)}
-                  class="visit-toggle-btn btn btn-outline btn-sm"
+                  class="visit-toggle-btn btn btn-outline min-h-[44px] sm:min-h-[34px] sm:btn-sm"
                 >
                   {v.isContacted ? 'Tandai Belum Dihubungi' : 'Tandai Sudah Dihubungi'}
                 </button>

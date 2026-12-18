@@ -1,5 +1,6 @@
 ---
 import MainLayout from './MainLayout.astro';
+import { adminWaLink, ADMIN_WHATSAPP_INTL } from '../lib/whatsapp';
 
 interface Props {
   title: string;
@@ -20,22 +21,27 @@ const NAV = [
 ];
 
 const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+const waHref = adminWaLink('Halo The Tjakra, saya ingin bertanya tentang kamar kost di Tembalang.');
 ---
 
 <MainLayout title={title} description={description} ogImage={ogImage} ogType={ogType} jsonLd={jsonLd}>
-  <header class="sticky top-0 z-40 border-b border-sand bg-white/95 backdrop-blur">
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#0F3D2E]/95 text-white shadow-sm backdrop-blur-md">
     <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-      <a href="/kost" class="flex items-center gap-3" aria-label="The Tjakra Mulawarman — Cari Kos">
-        <img src="/logo.png" alt="Logo The Tjakra" class="h-10 w-auto max-w-[42vw] object-contain sm:max-w-[220px]" />
+      <a href="/kost" class="flex shrink-0 items-center gap-3" aria-label="The Tjakra Mulawarman — Cari Kos">
+        <img src="/logo.png" alt="Logo THE TJAKRA" class="h-8 w-auto max-w-[140px] object-contain sm:h-9 sm:max-w-[175px]" />
       </a>
-      <nav class="thin-scroll flex items-center gap-1 overflow-x-auto sm:gap-2" aria-label="Navigasi marketplace">
+
+      <nav class="hidden items-center gap-1 lg:flex" aria-label="Navigasi utama">
         {
           NAV.map((link) => (
             <a
               href={link.href}
+              aria-current={isActive(link.href) ? 'page' : undefined}
               class:list={[
-                'whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition hover:text-gold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
-                isActive(link.href) ? 'text-pine underline decoration-gold decoration-2 underline-offset-4' : 'text-stone-600',
+                'whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium tracking-wide transition hover:bg-white/10 hover:text-[#C5A059] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059]',
+                isActive(link.href)
+                  ? 'bg-white/10 font-semibold text-[#C5A059] ring-1 ring-[#C5A059]/40'
+                  : 'text-white/85',
               ]}
             >
               {link.label}
@@ -43,25 +49,110 @@ const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.s
           ))
         }
       </nav>
+
+      <div class="flex shrink-0 items-center gap-2.5">
+        <a
+          href="/admin/login"
+          class="hidden whitespace-nowrap border-r border-white/15 pr-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75 transition hover:text-[#C5A059] lg:block"
+        >
+          Portal Pengelola
+        </a>
+        <a
+          href="/#konsultasi"
+          class="hidden rounded-full border border-[#C5A059]/70 bg-[#165B45] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1F7358] sm:inline-flex"
+        >
+          Jadwalkan Kunjungan
+        </a>
+        <button
+          id="mp-mobile-btn"
+          type="button"
+          class="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-white transition hover:border-[#C5A059] lg:hidden"
+          aria-label="Buka menu navigasi"
+          aria-expanded="false"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mp-mobile-menu" class="hidden border-t border-white/10 bg-[#0F3D2E] lg:hidden">
+      <nav class="mx-auto max-w-6xl space-y-1 px-4 py-4 sm:px-6" aria-label="Navigasi seluler">
+        {
+          NAV.map((link) => (
+            <a
+              href={link.href}
+              class:list={[
+                'mp-mobile-link flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2 text-sm font-medium transition hover:bg-white/10 hover:text-[#C5A059]',
+                isActive(link.href) ? 'bg-white/10 font-semibold text-[#C5A059]' : 'text-white/90',
+              ]}
+            >
+              <span>{link.label}</span>
+              <span class="text-xs text-white/40" aria-hidden="true">→</span>
+            </a>
+          ))
+        }
+        <a
+          href="/admin/login"
+          class="mp-mobile-link flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white/75 transition hover:bg-white/10 hover:text-white"
+        >
+          <span>Portal Pengelola</span>
+          <span class="text-xs text-white/40" aria-hidden="true">→</span>
+        </a>
+        <div class="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+          <a href="/#konsultasi" class="mp-mobile-link btn min-h-[44px] w-full border border-[#C5A059]/60 bg-[#165B45] px-2 text-xs text-white">
+            Jadwalkan Survei
+          </a>
+          <a href={waHref} target="_blank" rel="noopener" class="mp-mobile-link btn btn-outline-light min-h-[44px] w-full px-2 text-xs">
+            WhatsApp Resmi
+          </a>
+        </div>
+      </nav>
     </div>
   </header>
 
   <slot />
 
-  <footer class="bg-pine text-stone-200">
-    <div class="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+  <footer class="bg-[#0F3D2E] text-stone-200">
+    <div class="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 pb-24 pt-8 sm:flex-row sm:items-center sm:px-6 sm:pb-8 lg:px-8">
       <div>
         <p class="font-display text-lg text-white">The Tjakra Mulawarman</p>
-        <p class="mt-1 text-xs text-stone-300/80">Jl. Mulawarman Raya, Tembalang, Banyumanik, Kota Semarang</p>
+        <p class="mt-1 text-xs text-stone-300/85">
+          Jl. Mulawarman Raya, Ring 1 UNDIP Tembalang, Semarang · {ADMIN_WHATSAPP_INTL}
+        </p>
       </div>
       <nav class="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-semibold" aria-label="Navigasi footer">
-        <a href="/" class="transition hover:text-gold-light">Beranda</a>
-        <a href="/kost" class="transition hover:text-gold-light">Cari Kos</a>
-        <a href="/investasi" class="transition hover:text-gold-light">Investasi Cluster</a>
-        <a href="/blog" class="transition hover:text-gold-light">Blog &amp; Edukasi</a>
-        <a href="https://wa.me/6281770609164" target="_blank" rel="noopener" class="transition hover:text-gold-light">WhatsApp Pengelola</a>
-        <a href="https://www.instagram.com/thetjakra_official" target="_blank" rel="noopener" class="transition hover:text-gold-light">Instagram @thetjakra_official</a>
+        <a href="/" class="transition hover:text-[#C5A059]">Beranda</a>
+        <a href="/kost" class="transition hover:text-[#C5A059]">Cari Kos</a>
+        <a href="/investasi" class="transition hover:text-[#C5A059]">Investasi Cluster</a>
+        <a href="/blog" class="transition hover:text-[#C5A059]">Blog &amp; Edukasi</a>
+        <a href={waHref} target="_blank" rel="noopener" class="transition hover:text-[#C5A059]">WhatsApp Pengelola</a>
+        <a href="https://www.instagram.com/thetjakra_official" target="_blank" rel="noopener" class="transition hover:text-[#C5A059]">@thetjakra_official</a>
       </nav>
     </div>
   </footer>
 </MainLayout>
+
+<script>
+  const mpBtn = document.getElementById('mp-mobile-btn');
+  const mpMenu = document.getElementById('mp-mobile-menu');
+  const burgerIcon = mpBtn?.innerHTML || '';
+  const closeIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>';
+
+  function toggleMp(open: boolean) {
+    mpMenu?.classList.toggle('hidden', !open);
+    mpBtn?.setAttribute('aria-expanded', String(open));
+    if (mpBtn) mpBtn.innerHTML = open ? closeIcon : burgerIcon;
+  }
+
+  mpBtn?.addEventListener('click', () => {
+    toggleMp(mpMenu?.classList.contains('hidden') ?? false);
+  });
+  document.querySelectorAll('.mp-mobile-link').forEach((l) => {
+    l.addEventListener('click', () => toggleMp(false));
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth >= 1024 && mpMenu && !mpMenu.classList.contains('hidden')) toggleMp(false);
+  });
+</script>

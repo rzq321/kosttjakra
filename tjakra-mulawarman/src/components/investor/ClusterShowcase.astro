@@ -33,22 +33,22 @@ const dpLabel = packages[0]?.dpPercentage ?? 20;
 
 const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHref: string; sewaHref: string }> = {
   'The Tjakra Mulawarman': {
-    tag: 'Cluster Flagship · Mulawarman',
-    desc: 'Hunian kost eksklusif & kavling investasi smart living di Jl. Mulawarman Raya. Lihat siteplan kavling atau cari kamar satuan di /kost.',
+    tag: 'Cluster Flagship · Ring 1 UNDIP',
+    desc: 'Hunian kost eksklusif 3 lantai full furnish (mulai Rp2,4 M untuk 12–14 kamar). Dilengkapi parkir luas & EV charging, cek siteplan kavling atau cari kamar satuan di /kost.',
     ctaLabel: 'Detail Cluster Mulawarman →',
     ctaHref: '/investasi/mulawarman',
     sewaHref: '/kost',
   },
   'The Tjakra Kost Residence': {
-    tag: 'Cluster Investasi Kos · 12 & 20 Kamar',
-    desc: 'Paket cluster investasi 12 & 20 kamar all-in: promo hemat Rp400 juta, DP 20% KPR, dikelola manajemen kos profesional.',
+    tag: 'Cluster Investasi Kos · 12–14 & 21 Kamar',
+    desc: 'Tipe 12–14 kamar mulai Rp2,4 M dan tipe 21 kamar mulai Rp3,65 M. Proyeksi ROI hingga 11%–13% dengan estimasi passive income Rp400–420 juta/tahun dan manajemen hands-free.',
     ctaLabel: 'Detail Kost Residence →',
     ctaHref: '/investasi/kost-residence',
     sewaHref: '/kost',
   },
   'The Tjakra Town House': {
-    tag: 'Cluster Town House · Mezzanine',
-    desc: 'Cluster townhouse modern di Tembalang–Banyumanik untuk hunian privat, mezzanine studio, dan investasi eksekutif.',
+    tag: 'Cluster Dual-Use · 3 Lantai Modern',
+    desc: 'Cluster townhouse modern 3 lantai di koridor Mulawarman–Banjarsari untuk hunian privat, mezzanine studio, dan aset sewa dual-use kelas eksekutif.',
     ctaLabel: 'Detail Town House →',
     ctaHref: '/investasi/town-house',
     sewaHref: '/kost',
@@ -71,7 +71,7 @@ const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHre
       </p>
     </div>
 
-    <div class="mt-6 grid gap-4 sm:mt-8 md:grid-cols-3 lg:gap-5">
+    <div class="thin-scroll -mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mt-8 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
       {
         clusters.map((c) => {
           const meta = META[c.name] ?? { tag: 'Cluster The Tjakra', desc: '', ctaLabel: 'Pelajari →', ctaHref: '/investasi', sewaHref: '/kost' };
@@ -89,7 +89,7 @@ const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHre
             `Halo The Tjakra, saya ingin bertanya tentang cluster ${c.name} (${c.address}). Mohon info lengkapnya. Terima kasih.`
           );
           return (
-            <article class:list={['flex flex-col rounded-3xl border p-5 shadow-card transition', isCurrentCluster ? 'border-pine bg-emerald-50/40 ring-1 ring-pine/30' : 'border-sand bg-ivory']} data-reveal>
+            <article class:list={['flex w-[80vw] max-w-[320px] shrink-0 snap-start flex-col rounded-3xl border p-4 shadow-card transition sm:p-5 md:w-auto md:max-w-none', isCurrentCluster ? 'border-pine bg-emerald-50/40 ring-1 ring-pine/30' : 'border-sand bg-ivory']} data-reveal>
               {coverImg && <img src={coverImg} alt={`Foto ${c.name}`} loading="lazy" class="mb-3 h-32 w-full rounded-2xl object-cover" />}
               <span class="w-fit rounded-full bg-gold px-2.5 py-1 text-[10px] font-bold text-ink">{meta.tag}</span>
               <h3 class="mt-3 font-display text-lg font-semibold text-ink">{c.name}</h3>

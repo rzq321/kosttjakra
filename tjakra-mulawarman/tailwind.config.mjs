@@ -25,7 +25,7 @@ export default {
           light: '#D8BA7C',
           dark: '#8F6F31',
         },
-        ivory: '#FAF8F2',
+        ivory: '#F8F6F1',
         cream: '#F1EDE2',
         sand: '#E2DCC9',
       },

@@ -32,10 +32,14 @@ const CLUSTER_CARDS = CLUSTERS.filter((cluster) => variant === 'investor' || clu
       </p>
     </div>
 
-    <div class:list={['grid items-stretch gap-6', variant === 'investor' ? 'md:grid-cols-3' : 'max-w-2xl md:grid-cols-1']}>
+    <div class:list={[
+      variant === 'investor'
+        ? 'thin-scroll -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0'
+        : 'grid max-w-2xl items-stretch gap-6 md:grid-cols-1',
+    ]}>
       {
         CLUSTER_CARDS.map((cluster) => (
-          <article class="flex flex-col overflow-hidden rounded-2xl border border-sand bg-white shadow-card" data-reveal>
+          <article class:list={['flex flex-col overflow-hidden rounded-2xl border border-sand bg-white shadow-card', variant === 'investor' && 'w-[82vw] max-w-[340px] shrink-0 snap-start md:w-auto md:max-w-none']} data-reveal>
             <div class="p-4">
               <h3 class="font-display text-xl font-medium tracking-tight text-ink">{cluster.name}</h3>
               <p class="mt-1 text-xs text-stone-500">{cluster.address}</p>
@@ -50,12 +54,30 @@ const CLUSTER_CARDS = CLUSTERS.filter((cluster) => variant === 'investor' || clu
                 }
               </ul>
             </div>
-            <iframe
-              src={cluster.embedUrl}
-              title={`Peta lokasi ${cluster.name}`}
-              class="h-[180px] w-full border-0"
-              loading="lazy"
-            ></iframe>
+            <div class="relative mt-auto h-[190px] w-full bg-stone-100">
+              <img
+                src={cluster.heroImage}
+                alt={`Ilustrasi area ${cluster.name}`}
+                class="absolute inset-0 h-full w-full object-cover opacity-80"
+                loading="lazy"
+              />
+              <iframe
+                src={cluster.embedUrl}
+                title={`Peta lokasi ${cluster.name}`}
+                class="relative z-10 h-full w-full border-0"
+                loading="lazy"
+              ></iframe>
+            </div>
+            <div class="border-t border-sand bg-[#F8F6F1] px-4 py-2.5">
+              <a
+                href={`https://maps.google.com/?q=${encodeURIComponent(cluster.address)}`}
+                target="_blank"
+                rel="noopener"
+                class="text-xs font-bold text-[#0F3D2E] underline decoration-[#C5A059] underline-offset-4 hover:text-[#165B45]"
+              >
+                Buka di Google Maps →
+              </a>
+            </div>
           </article>
         ))
       }

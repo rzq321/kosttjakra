@@ -8,8 +8,9 @@ import InvestorLeadForm from '../components/investor/InvestorLeadForm.astro';
 import PromoBanner, { type PromoBannerItem } from '../components/investor/PromoBanner.astro';
 import FaqSection from '../components/public/FaqSection.astro';
 import { prisma } from '../lib/prisma';
+import { ensureDemoCatalog, DEMO_FALLBACK } from '../lib/demoBootstrap';
 import { CLUSTERS } from '../lib/clusters';
-import { ADMIN_WHATSAPP, normalizeWaNumber } from '../lib/whatsapp';
+import { ADMIN_WHATSAPP, ADMIN_WHATSAPP_INTL, normalizeWaNumber } from '../lib/whatsapp';
 import { formatIDRShort } from '../lib/format';
 
 export const prerender = false;
@@ -17,6 +18,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
 let investorPackages: { id: string; title: string; totalRooms: number; finalPrice: number; discountAmount: number; dpPercentage: number; location: string | null; description: string | null; facilities: string[]; images: string[] }[] = [];
 try {
+  await ensureDemoCatalog(prisma);
   const rows = await prisma.clusterPackage.findMany({
     where: { isActive: true },
     orderBy: { totalRooms: 'asc' },
@@ -35,12 +37,13 @@ try {
   }));
 } catch (err: any) {
   console.error('[Prisma ClusterPackage Error on /investasi]:', err?.message || err);
+  investorPackages = DEMO_FALLBACK.packages;
 }
 const maxDiscount = investorPackages.reduce((max, p) => Math.max(max, p.discountAmount), 0);
 const heroDpPercentage = investorPackages[0]?.dpPercentage ?? 20;
 const heroRoomsLabel = investorPackages.length
   ? [...new Set(investorPackages.map((p) => p.totalRooms))].join(' & ')
-  : '12 & 20';
+  : '12–14 & 21';
 
 let activePromos: PromoBannerItem[] = [];
 try {
@@ -66,7 +69,7 @@ try {
     endDate: p.endDate,
   }));
 } catch {
-  activePromos = [];
+  activePromos = DEMO_FALLBACK.promos;
 }
 
 const INVESTOR_WA = normalizeWaNumber(ADMIN_WHATSAPP);
@@ -104,8 +107,8 @@ const investJsonLd = [
 ---
 
 <MainLayout
-  title="Investasi Cluster Kos The Tjakra Kost Residence — Simulasi ROI 12 & 20 Kamar"
-  description="Penjualan cluster investasi kos The Tjakra Kost Residence di Tembalang, Semarang: paket 12 & 20 kamar all-in, promo hemat Rp400 juta, DP 20% KPR, simulasi passive income, dan jadwal survei lokasi."
+  title="Investasi Cluster Kos The Tjakra — Tipe 12–14 & 21 Kamar Ring 1 UNDIP"
+  description="Penjualan unit cluster investasi kos The Tjakra di Ring 1 UNDIP Tembalang, Semarang: tipe 12–14 kamar mulai Rp2,4 M & tipe 21 kamar mulai Rp3,65 M, proyeksi ROI 11%–13%, estimasi passive income Rp400–420 juta/tahun, dan promo Desember Prestige Deals."
   jsonLd={investJsonLd}
 >
   <Navbar variant="investor" />
@@ -122,41 +125,42 @@ const investJsonLd = [
     <div class="relative mx-auto max-w-6xl px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 lg:px-8">
       <div class="max-w-3xl" data-reveal>
         <h1 class="font-display text-display font-medium">
-          The Tjakra <em class="italic text-gold-light">Kost Residence</em> — cluster kos 12 &amp; 20 kamar, all-in dikelola.
+          The Tjakra <em class="italic text-gold-light">Kost Residence</em> — cluster kos 3 lantai, manajemen hands-free.
         </h1>
-        <p class="mt-4 max-w-xl text-base leading-relaxed text-white/78">
-          Miliki unit cluster investasi kos di kawasan UNDIP Tembalang: promo hemat {maxDiscount > 0 ? formatIDRShort(maxDiscount) : 'khusus'} , DP {heroDpPercentage}% via KPR,
-          dan pendapatan sewa bulanan yang dikelola manajemen kos profesional.
+        <p class="mt-4 max-w-xl text-base leading-relaxed text-white/80">
+          Miliki unit cluster investasi kos di Ring 1 UNDIP Tembalang mulai <span class="tabular-nums font-semibold text-white">Rp2,4 M</span> (12–14 kamar)
+          hingga mulai <span class="tabular-nums font-semibold text-white">Rp3,65 M</span> (21 kamar): proyeksi ROI hingga <span class="tabular-nums font-semibold text-gold-light">11%–13%</span> dan
+          estimasi passive income hingga <span class="tabular-nums font-semibold text-gold-light">Rp400–420 juta/tahun</span>.
         </p>
-        <div class="mt-6 flex flex-wrap items-center gap-3">
+        <div class="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <a
             href="#simulasi-roi"
-            class="btn btn-gold btn-lg"
+            class="btn btn-gold min-h-[44px] px-3 text-xs sm:px-5 sm:text-sm"
           >
-            Simulasi ROI Cluster →
+            Simulasi ROI →
           </a>
           <a
             href="#request-brosur"
-            class="btn btn-outline-light btn-lg backdrop-blur-sm"
+            class="btn btn-outline-light min-h-[44px] px-3 text-xs backdrop-blur-sm sm:px-5 sm:text-sm"
           >
-            Minta Brosur &amp; Survei
+            Minta Brosur
           </a>
         </div>
-        <div class="mt-8 grid max-w-2xl gap-3 sm:grid-cols-3">
+        <div class="mt-6 grid max-w-2xl grid-cols-3 gap-2 sm:mt-8 sm:gap-3">
           {[
-            { value: heroRoomsLabel, label: 'Kamar per cluster, all-in' },
-            { value: `DP ${heroDpPercentage}%`, label: 'Skema KPR tersedia' },
-            { value: maxDiscount > 0 ? formatIDRShort(maxDiscount) : 'Promo', label: 'Promo hemat saat ini' },
+            { value: heroRoomsLabel, label: 'Kamar / unit' },
+            { value: `DP ${heroDpPercentage}%`, label: 'Skema KPR' },
+            { value: '11%–13%', label: 'Proyeksi ROI' },
           ].map((stat) => (
-            <div class="rounded-2xl border border-white/15 bg-white/5 px-4 py-3.5 backdrop-blur-sm">
-              <p class="font-display text-xl font-semibold text-gold-light">{stat.value}</p>
-              <p class="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">{stat.label}</p>
+            <div class="rounded-2xl border border-white/15 bg-white/5 px-2.5 py-2.5 backdrop-blur-sm sm:px-4 sm:py-3.5">
+              <p class="font-display text-base font-semibold tabular-nums text-gold-light sm:text-xl">{stat.value}</p>
+              <p class="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70 sm:text-[11px]">{stat.label}</p>
             </div>
           ))}
         </div>
-        <div class="mt-6 flex max-w-2xl flex-wrap gap-2" aria-label="Kepercayaan investasi">
-          {['All-in dikelola manajemen kos', 'Lokasi Tembalang, selangkah ke UNDIP', 'Harga & promo tampil transparan', 'Brosur dan survei lokasi gratis'].map((badge) => (
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-stone-200">
+        <div class="thin-scroll -mx-4 mt-5 flex max-w-2xl gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-6 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Kepercayaan investasi">
+          {['Manajemen hands-free', 'Ring 1 UNDIP Tembalang', 'Harga & promo transparan', 'Survei lokasi gratis'].map((badge) => (
+            <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-stone-200">
               <span class="text-gold-light" aria-hidden="true">✓</span>{badge}
             </span>
           ))}
@@ -184,9 +188,9 @@ const investJsonLd = [
       <div class="flex flex-col justify-between gap-8 md:flex-row md:items-start">
         <div class="max-w-md">
           <p class="font-display text-lg font-semibold text-white">THE TJAKRA — Investasi Cluster</p>
-          <p class="mt-2 text-sm leading-relaxed text-stone-400">
-            Penjualan unit cluster The Tjakra Kost Residence (12 &amp; 20 kamar) di Jl. Mulawarman Raya,
-            Tembalang–Banyumanik, Kota Semarang.
+          <p class="mt-2 text-sm leading-relaxed text-stone-300">
+            Penjualan unit cluster The Tjakra (Mulawarman, Kost Residence, Town House) di Jl. Mulawarman Raya,
+            Ring 1 UNDIP Tembalang, Kota Semarang. WhatsApp resmi: <span class="tabular-nums font-semibold text-white">{ADMIN_WHATSAPP_INTL}</span>.
           </p>
           <a
             href={`https://wa.me/${INVESTOR_WA}?text=${waMsg}`}
@@ -194,7 +198,7 @@ const investJsonLd = [
             rel="noopener"
             class="btn btn-outline-light mt-5"
           >
-            Tanya Sales via WhatsApp →
+            Chat Sales via WhatsApp ({ADMIN_WHATSAPP_INTL}) →
           </a>
         </div>
         <nav aria-label="Navigasi investor">

@@ -24,7 +24,11 @@ export const POST: APIRoute = async ({ request, cookies, redirect, url }) => {
     }
 
     const token = createSessionToken(user.id, user.email, user.role, user.name);
-    setAdminCookie(cookies, token, url.protocol === 'https:' || process.env.NODE_ENV === 'production');
+    const isHttps =
+      url.protocol === 'https:' ||
+      request.headers.get('x-forwarded-proto') === 'https' ||
+      process.env.NODE_ENV === 'production';
+    setAdminCookie(cookies, token, isHttps);
 
     return redirect('/admin');
   } catch (err) {

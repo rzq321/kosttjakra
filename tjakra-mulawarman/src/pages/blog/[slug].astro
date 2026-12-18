@@ -1,6 +1,7 @@
 ---
 import MarketplaceLayout from '../../layouts/MarketplaceLayout.astro';
 import { prisma } from '../../lib/prisma';
+import { ensureDemoCatalog, DEMO_FALLBACK } from '../../lib/demoBootstrap';
 import { formatDateIDLong } from '../../lib/format';
 import { renderMarkdownToHtml } from '../../lib/markdown';
 
@@ -12,6 +13,7 @@ let article: Awaited<ReturnType<typeof prisma.article.findUnique>> = null;
 let related: Awaited<ReturnType<typeof prisma.article.findMany>> = [];
 
 try {
+  await ensureDemoCatalog(prisma);
   article = await prisma.article.findUnique({ where: { slug } });
   if (!article || !article.is_published) {
     article = null;
@@ -25,7 +27,13 @@ try {
   }
 } catch (err: any) {
   console.error('[Prisma Error on /blog/[slug]]:', err?.message || err);
-  Astro.response.status = 404;
+  const fb = (DEMO_FALLBACK.articles as any[]).find((a) => a.slug === slug);
+  if (fb) {
+    article = fb;
+    related = (DEMO_FALLBACK.articles as any[]).filter((a) => a.slug !== slug).slice(0, 3);
+  } else {
+    Astro.response.status = 404;
+  }
 }
 
 const pageUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).toString();

@@ -4,6 +4,7 @@ import AdminShell from '../../components/AdminShell.astro';
 import PageHeader from '../../components/admin/PageHeader.astro';
 import { prisma } from '../../lib/prisma';
 import { formatDateID } from '../../lib/format';
+import { ensureDemoCatalog } from '../../lib/demoBootstrap';
 
 export const prerender = false;
 
@@ -11,6 +12,7 @@ let articles: Awaited<ReturnType<typeof prisma.article.findMany>> = [];
 let dbError: string | null = null;
 
 try {
+  await ensureDemoCatalog(prisma);
   articles = await prisma.article.findMany({
     orderBy: [{ createdAt: 'desc' }],
   });
