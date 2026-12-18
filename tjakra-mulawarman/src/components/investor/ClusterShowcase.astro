@@ -2,6 +2,7 @@
 import { formatIDRShort } from '../../lib/format';
 
 interface ClusterLike {
+  slug?: string;
   name: string;
   address: string;
 }
@@ -21,32 +22,36 @@ interface Props {
   clusters: ClusterLike[];
   waNumber: string;
   packages?: PkgLike[];
+  activeClusterSlug?: string;
 }
 
-const { clusters, waNumber, packages = [] } = Astro.props;
+const { clusters, waNumber, packages = [], activeClusterSlug } = Astro.props;
 
 const maxDiscount = packages.reduce((max, p) => Math.max(max, p.discountAmount), 0);
 const roomsLabel = packages.length ? [...new Set(packages.map((p) => p.totalRooms))].join(' & ') : null;
 const dpLabel = packages[0]?.dpPercentage ?? 20;
 
-const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHref: string }> = {
+const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHref: string; sewaHref: string }> = {
   'The Tjakra Mulawarman': {
-    tag: 'Kos Operasional · Jalur Sewa',
-    desc: 'Hunian kost eksklusif di Jl. Mulawarman Raya untuk mahasiswa dan profesional. Unitnya dipasarkan sebagai kamar satuan di halaman /sewa.',
-    ctaLabel: 'Lihat & Sewa Kamar →',
-    ctaHref: '/sewa',
+    tag: 'Cluster Flagship · Mulawarman',
+    desc: 'Hunian kost eksklusif & kavling investasi smart living di Jl. Mulawarman Raya. Lihat siteplan kavling atau cari kamar satuan di /kost.',
+    ctaLabel: 'Detail Cluster Mulawarman →',
+    ctaHref: '/investasi/mulawarman',
+    sewaHref: '/kost',
   },
   'The Tjakra Kost Residence': {
-    tag: 'Cluster Investasi Kos · Jalur Investor',
-    desc: 'Paket cluster investasi 12 & 20 kamar all-in di halaman ini: promo hemat Rp400 juta, DP 20% KPR, dikelola manajemen kos profesional.',
-    ctaLabel: 'Simulasi ROI Cluster →',
-    ctaHref: '#simulasi-roi',
+    tag: 'Cluster Investasi Kos · 12 & 20 Kamar',
+    desc: 'Paket cluster investasi 12 & 20 kamar all-in: promo hemat Rp400 juta, DP 20% KPR, dikelola manajemen kos profesional.',
+    ctaLabel: 'Detail Kost Residence →',
+    ctaHref: '/investasi/kost-residence',
+    sewaHref: '/kost',
   },
   'The Tjakra Town House': {
-    tag: 'Cluster Town House · Jalur Sewa',
-    desc: 'Cluster townhouse di Tembalang–Banyumanik dengan unit hunian dan kamar mezzanine studio yang dipasarkan di halaman /sewa.',
-    ctaLabel: 'Lihat Unit →',
-    ctaHref: '/sewa',
+    tag: 'Cluster Town House · Mezzanine',
+    desc: 'Cluster townhouse modern di Tembalang–Banyumanik untuk hunian privat, mezzanine studio, dan investasi eksekutif.',
+    ctaLabel: 'Detail Town House →',
+    ctaHref: '/investasi/town-house',
+    sewaHref: '/kost',
   },
 };
 ---
@@ -61,16 +66,16 @@ const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHre
         Tiga Cluster, Dua Jalur yang Jelas
       </h2>
       <p class="mt-3 max-w-2xl text-sm leading-relaxed text-stone-600">
-        Halaman ini adalah jalur <strong>investor</strong>: penjualan unit cluster The Tjakra Kost Residence (12 &amp; 20 kamar)
-        lengkap dengan simulasi passive income. Pencarian dan penyewaan kamar satuan — di The Tjakra Mulawarman,
-        The Tjakra Town House — ada di halaman <a href="/sewa" class="font-semibold text-gold-dark underline">/sewa</a>.
+        Pilih salah satu dari 3 cluster unggulan The Tjakra untuk melihat siteplan unit kavling, simulasi passive income, dan brosur resmi.
+        Pencarian kamar kos satuan tersedia di halaman <a href="/kost" class="font-semibold text-gold-dark underline">/kost</a>.
       </p>
     </div>
 
-    <div class="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4 lg:gap-5">
+    <div class="mt-6 grid gap-4 sm:mt-8 md:grid-cols-3 lg:gap-5">
       {
         clusters.map((c) => {
-          const meta = META[c.name] ?? { tag: 'Cluster The Tjakra', desc: '', ctaLabel: 'Pelajari →', ctaHref: '/sewa' };
+          const meta = META[c.name] ?? { tag: 'Cluster The Tjakra', desc: '', ctaLabel: 'Pelajari →', ctaHref: '/investasi', sewaHref: '/kost' };
+          const isCurrentCluster = Boolean(activeClusterSlug && c.slug === activeClusterSlug);
           const isResidence = c.name === 'The Tjakra Kost Residence';
           const leadPkg = isResidence ? packages[0] : undefined;
           const coverImg = isResidence ? (packages.find((p) => p.images && p.images.length)?.images?.[0] ?? null) : null;
@@ -78,23 +83,23 @@ const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHre
           const desc = isResidence && leadPkg?.description?.trim()
             ? leadPkg.description!.trim()
             : isResidence && packages.length > 0
-              ? `Paket cluster investasi ${roomsLabel} kamar all-in di halaman ini: promo hemat hingga ${formatIDRShort(maxDiscount)}, DP ${dpLabel}% KPR, dikelola manajemen kos profesional.`
+              ? `Paket cluster investasi ${roomsLabel} kamar all-in: promo hemat hingga ${formatIDRShort(maxDiscount)}, DP ${dpLabel}% KPR, dikelola manajemen kos profesional.`
               : meta.desc;
           const waMsg = encodeURIComponent(
             `Halo The Tjakra, saya ingin bertanya tentang cluster ${c.name} (${c.address}). Mohon info lengkapnya. Terima kasih.`
           );
           return (
-            <article class="flex flex-col rounded-2xl border border-sand bg-ivory p-3 shadow-card sm:rounded-3xl sm:p-5" data-reveal>
-              {coverImg && <img src={coverImg} alt={`Foto ${c.name}`} loading="lazy" class="mb-2 h-16 w-full rounded-xl object-cover sm:mb-3 sm:h-32 sm:rounded-2xl" />}
-              <span class="w-fit rounded-full bg-gold px-2 py-0.5 text-[8px] font-bold text-ink sm:px-2.5 sm:py-1 sm:text-[10px]">{meta.tag}</span>
-              <h3 class="mt-1.5 line-clamp-2 font-display text-sm font-semibold text-ink sm:mt-3 sm:text-lg">{c.name}</h3>
-              <p class="mt-0.5 flex line-clamp-2 items-center gap-1 text-[8px] font-semibold uppercase tracking-[0.08em] text-stone-400 sm:mt-1 sm:gap-1.5 sm:text-[10px] sm:tracking-[0.14em]">
-                <svg class="h-2.5 w-2.5 shrink-0 text-gold-dark sm:h-[13px] sm:w-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z" /><circle cx="12" cy="10" r="2.6" /></svg>
+            <article class:list={['flex flex-col rounded-3xl border p-5 shadow-card transition', isCurrentCluster ? 'border-pine bg-emerald-50/40 ring-1 ring-pine/30' : 'border-sand bg-ivory']} data-reveal>
+              {coverImg && <img src={coverImg} alt={`Foto ${c.name}`} loading="lazy" class="mb-3 h-32 w-full rounded-2xl object-cover" />}
+              <span class="w-fit rounded-full bg-gold px-2.5 py-1 text-[10px] font-bold text-ink">{meta.tag}</span>
+              <h3 class="mt-3 font-display text-lg font-semibold text-ink">{c.name}</h3>
+              <p class="mt-1 flex line-clamp-2 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400">
+                <svg class="h-[13px] w-[13px] shrink-0 text-gold-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z" /><circle cx="12" cy="10" r="2.6" /></svg>
                 <span class="line-clamp-2">{cardLocation}</span>
               </p>
-              <p class="mt-1.5 line-clamp-4 flex-1 text-[8px] leading-snug text-stone-600 sm:mt-3 sm:text-xs sm:leading-relaxed sm:line-clamp-none">{desc}</p>
+              <p class="mt-3 flex-1 text-xs leading-relaxed text-stone-600">{desc}</p>
               {isResidence && (leadPkg?.facilities?.length ?? 0) > 0 && (
-                <div class="mt-3 hidden flex-wrap gap-1.5 sm:flex">
+                <div class="mt-3 flex flex-wrap gap-1.5">
                   {(leadPkg?.facilities ?? []).slice(0, 4).map((f) => (
                     <span class="rounded-full bg-cream px-2.5 py-1 text-[11px] font-medium text-stone-700 ring-1 ring-sand">{f}</span>
                   ))}
@@ -103,15 +108,15 @@ const META: Record<string, { tag: string; desc: string; ctaLabel: string; ctaHre
                   )}
                 </div>
               )}
-              <div class="mt-2.5 flex flex-col gap-1 sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-                <a href={meta.ctaHref} class="text-xs font-bold text-gold-dark hover:underline sm:text-sm">
-                  {meta.ctaLabel}
+              <div class="mt-4 flex flex-wrap items-center gap-3">
+                <a href={isCurrentCluster ? '#siteplan' : meta.ctaHref} class="text-sm font-bold text-pine hover:underline">
+                  {isCurrentCluster ? 'Lihat Siteplan Unit ↓' : meta.ctaLabel}
                 </a>
                 <a
                   href={`https://wa.me/${waNumber}?text=${waMsg}`}
                   target="_blank"
                   rel="noopener"
-                  class="text-xs font-semibold text-emerald-700 hover:underline sm:text-sm"
+                  class="text-sm font-semibold text-emerald-700 hover:underline"
                 >
                   Tanya via WhatsApp
                 </a>

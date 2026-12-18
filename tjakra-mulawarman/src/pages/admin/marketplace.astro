@@ -5,6 +5,7 @@ import PageHeader from '../../components/admin/PageHeader.astro';
 import { prisma } from '../../lib/prisma';
 import { getAdminSession } from '../../lib/auth';
 import { formatIDR } from '../../lib/format';
+import { CLUSTERS } from '../../lib/clusters';
 
 export const prerender = false;
 
@@ -17,6 +18,8 @@ let properties: Awaited<ReturnType<typeof prisma.kostProperty.findMany<{ include
 let leads: Awaited<ReturnType<typeof prisma.investorLead.findMany<{ include: { clusterPackage: true } }>>> = [];
 let roomBookings: Awaited<ReturnType<typeof prisma.roomBooking.findMany<{ include: { room: { include: { property: true } } } }>>> = [];
 let clusterPackages: Awaited<ReturnType<typeof prisma.clusterPackage.findMany>> = [];
+let clusterUnits: Awaited<ReturnType<typeof prisma.clusterUnit.findMany>> = [];
+let monthlyPromos: Awaited<ReturnType<typeof prisma.monthlyPromo.findMany>> = [];
 let dbError: string | null = null;
 
 try {
@@ -44,6 +47,19 @@ try {
   dbError = 'Gagal memuat data marketplace dari PostgreSQL. Periksa koneksi database Anda.';
 }
 
+try {
+  [clusterUnits, monthlyPromos] = await Promise.all([
+    prisma.clusterUnit.findMany({
+      orderBy: [{ clusterSlug: 'asc' }, { block: 'asc' }, { gridRow: 'asc' }, { gridCol: 'asc' }, { unitCode: 'asc' }],
+    }),
+    prisma.monthlyPromo.findMany({
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
+    }),
+  ]);
+} catch (err: any) {
+  console.warn('[Prisma PRD Tables Warning on /admin/marketplace]:', err?.message || err);
+}
+
 const waHref = (raw: string) => {
   const d = String(raw || '').replace(/\D/g, '');
   const n = d.startsWith('62') ? d : d.startsWith('0') ? `62${d.slice(1)}` : d;
@@ -54,8 +70,10 @@ const waMsgHref = (raw: string, message: string) => `${waHref(raw)}?text=${encod
 
 const pendingLeadCount = leads.filter((l) => l.leadStatus === 'NEW').length;
 const pendingBookingCount = roomBookings.filter((b) => b.bookingStatus === 'PENDING').length;
-const unverifiedCount = properties.filter((p) => !p.isVerified).length;
+const unverifiedCount = properties.filter((p) => !p.isVerified || (p as any).approvalStatus === 'PENDING').length;
 const inactiveClusterCount = clusterPackages.filter((p) => !p.isActive).length;
+const availableSiteplanUnits = clusterUnits.filter((u) => u.status === 'AVAILABLE').length;
+const activePromoCount = monthlyPromos.filter((p) => p.isActive).length;
 
 const propertyEditData = properties.map((p) => ({
   id: p.id,
@@ -87,6 +105,20 @@ const clusterEditData = clusterPackages.map((p) => ({
   isActive: p.isActive,
 }));
 
+const promoEditData = monthlyPromos.map((p) => ({
+  id: p.id,
+  title: p.title,
+  subtitle: p.subtitle ?? '',
+  badgeText: p.badgeText ?? '',
+  imageUrl: p.imageUrl ?? '',
+  clusterSlug: p.clusterSlug ?? '',
+  ctaLabel: p.ctaLabel ?? '',
+  ctaUrl: p.ctaUrl ?? '',
+  startDate: p.startDate.toISOString().slice(0, 10),
+  endDate: p.endDate.toISOString().slice(0, 10),
+  isActive: p.isActive,
+}));
+
 const LEAD_PILL: Record<string, string> = {
   NEW: 'bg-amber-50 text-amber-700 ring-amber-600/25',
   CONTACTED: 'bg-sky-50 text-sky-700 ring-sky-600/25',
@@ -101,6 +133,16 @@ const SEWA_BOOKING_PILL: Record<string, string> = {
   CHECKED_IN: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25',
   CANCELLED: 'bg-red-50 text-red-700 ring-red-600/25',
 };
+const UNIT_STATUS_PILL: Record<string, string> = {
+  AVAILABLE: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25',
+  BOOKED: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+  SOLD: 'bg-stone-200 text-stone-700 ring-stone-400/40',
+};
+const UNIT_STATUS_LABEL: Record<string, string> = {
+  AVAILABLE: 'Available',
+  BOOKED: 'Booked',
+  SOLD: 'Sold',
+};
 
 const LEAD_STATUSES = ['NEW', 'CONTACTED', 'SURVEY_SCHEDULED', 'NEGOTIATION', 'CLOSED', 'LOST'];
 const LEAD_LABEL: Record<string, string> = {
@@ -109,12 +151,14 @@ const LEAD_LABEL: Record<string, string> = {
 const BOOKING_STATUSES = ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CANCELLED'];
 const BOOKING_LABEL: Record<string, string> = { PENDING: 'Pending', CONFIRMED: 'Terkonfirmasi', CHECKED_IN: 'Check-in', CANCELLED: 'Batal' };
 const PAYMENT_LABEL: Record<string, string> = { CASH_KERAS: 'Cash Keras', CASH_BERTAHAP: 'Cash Bertahap', KPR: 'KPR' };
+const CLUSTER_LABEL: Record<string, string> = Object.fromEntries(CLUSTERS.map((c) => [c.slug, c.name]));
 
 const cardCls = 'rounded-2xl border border-stone-200 bg-white shadow-sm';
 const thCls = 'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500';
 const tdCls = 'px-4 py-3 text-sm text-stone-700';
-const btnCls = 'btn btn-sm';
-const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:border-gold focus:outline-none';
+const btnCls = 'btn btn-sm min-h-[44px] sm:min-h-[34px]';
+const touchBtnCls = 'btn min-h-[44px] min-w-[44px]';
+const selectCls = 'min-h-[44px] sm:min-h-[34px] rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:border-gold focus:outline-none';
 ---
 
 <MainLayout title="Marketplace & Investor — Panel Pengelola The Tjakra">
@@ -126,111 +170,220 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     }
 
     <section>
-      <PageHeader eyebrow="Marketplace & Investor" title="Verifikasi properti, leads & booking sewa" description="Properti internal dari /sewa, investor leads dari /investasi, dan booking sewa dikelola dalam tab terpisah — perubahan status langsung terkonfirmasi tanpa memuat ulang halaman.">
-        <span class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-500 shadow-sm">{properties.length} properti · {leads.length} leads · {roomBookings.length} booking · {clusterPackages.length} paket cluster</span>
+      <PageHeader
+        eyebrow="Marketplace & Investor"
+        title="Verifikasi properti, leads, siteplan & promo"
+        description="Properti /kost & titip listing mitra, investor leads /investasi, siteplan unit cluster, dan promo bulanan dikelola terpusat — tampilan mobile responsif dengan tombol minimal 44px."
+      >
+        <span class="rounded-full border border-sand bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-500 shadow-sm">
+          {properties.length} properti · {leads.length} leads · {roomBookings.length} booking · {clusterUnits.length} kavling
+        </span>
       </PageHeader>
 
       <div class="thin-scroll mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Bagian marketplace">
-        <button type="button" role="tab" data-market-tab="properti" aria-selected="true" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
-          Properti Kos
+        <button type="button" role="tab" data-market-tab="properti" aria-selected="true" class="market-tab-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition active:scale-[0.97]">
+          Properti Kos &amp; Mitra
           {unverifiedCount > 0 && <span data-tab-badge="properti" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{unverifiedCount} verifikasi</span>}
         </button>
-        <button type="button" role="tab" data-market-tab="leads" aria-selected="false" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+        <button type="button" role="tab" data-market-tab="leads" aria-selected="false" class="market-tab-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97]">
           Investor Leads
           {pendingLeadCount > 0 && <span data-tab-badge="leads" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{pendingLeadCount} baru</span>}
         </button>
-        <button type="button" role="tab" data-market-tab="booking" aria-selected="false" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+        <button type="button" role="tab" data-market-tab="booking" aria-selected="false" class="market-tab-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97]">
           Booking Sewa
           {pendingBookingCount > 0 && <span data-tab-badge="booking" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{pendingBookingCount} pending</span>}
         </button>
-        <button type="button" role="tab" data-market-tab="cluster" aria-selected="false" class="market-tab-btn inline-flex shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
-          Paket Cluster /investasi
+        <button type="button" role="tab" data-market-tab="cluster" aria-selected="false" class="market-tab-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97]">
+          Paket Cluster
           {inactiveClusterCount > 0 && <span data-tab-badge="cluster" class="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{inactiveClusterCount} nonaktif</span>}
+        </button>
+        <button type="button" role="tab" data-market-tab="siteplan" aria-selected="false" class="market-tab-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97]">
+          Unit Siteplan
+          <span class="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-emerald-700">{availableSiteplanUnits} avail</span>
+        </button>
+        <button type="button" role="tab" data-market-tab="promo" aria-selected="false" class="market-tab-btn inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:border-gold-dark active:scale-[0.97]">
+          Promo Bulanan
+          <span class="rounded-full bg-gold/25 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-ink">{activePromoCount} aktif</span>
         </button>
       </div>
 
       <div class="relative mt-4 max-w-xl">
         <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="market-search" type="search" placeholder="Cari di tab aktif: nama properti/pemilik, lead, kode booking, penyewa…" class="w-full rounded-full border border-sand bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" aria-label="Cari di marketplace" />
+        <input id="market-search" type="search" placeholder="Cari di tab aktif: properti, mitra, lead, kode booking, unit B1, promo…" class="w-full rounded-full border border-sand bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30" aria-label="Cari di marketplace" />
       </div>
     </section>
 
+    <!-- TAB 1: PROPERTI KOS & MITRA -->
     <section class="mt-6" id="properti" data-tab-panel="properti" role="tabpanel">
-      <h3 class="font-display text-xl font-semibold text-ink">Properti Kos ({properties.length})</h3>
-      <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
-        <table class="w-full min-w-[720px]">
+      <h3 class="font-display text-xl font-semibold text-ink">Properti Kos &amp; Titip Listing Mitra ({properties.length})</h3>
+
+      <!-- Mobile Card List -->
+      <div class="mt-3 space-y-3 md:hidden">
+        {properties.map((p) => {
+          const approval = (p as any).approvalStatus ?? 'APPROVED';
+          const isMitra = p.sourceType === 'PARTNER_MITRA';
+          return (
+            <article data-market-row="properti" data-search={`${p.name} ${p.ownerName || ''} ${p.owner?.name || ''} ${p.slug} ${p.district}`.toLowerCase()} class="rounded-2xl border border-sand bg-white p-4 shadow-card">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p data-prop-name-cell class="font-bold text-ink">{p.name}</p>
+                  <p class="text-xs text-stone-500">/kost/{p.slug} · {p.rooms.length} kamar · <span data-prop-district-cell>{p.district}</span></p>
+                </div>
+                <span class:list={['shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold', isMitra ? 'bg-pine text-white' : 'bg-gold text-ink']}>
+                  {isMitra ? 'Mitra' : 'Internal'}
+                </span>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <span class:list={['rounded-full px-2 py-0.5', approval === 'PENDING' ? 'bg-amber-100 text-amber-800' : approval === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-700']}>
+                  {approval}
+                </span>
+                <span class:list={['rounded-full px-2 py-0.5', p.isVerified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']}>
+                  {p.isVerified ? 'Terverifikasi' : 'Belum Verifikasi'}
+                </span>
+                <span class:list={['rounded-full px-2 py-0.5', p.isPublished ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500']}>
+                  {p.isPublished ? 'Terbit' : 'Draft'}
+                </span>
+              </div>
+              <p class="mt-2 text-xs text-stone-600">Pemilik: {p.ownerName || p.owner?.name || '—'} {p.ownerWhatsapp ? `(${p.ownerWhatsapp})` : ''}</p>
+              <div class="mt-3 grid grid-cols-2 gap-2">
+                {isMitra && (
+                  <>
+                    <button type="button" data-prop-mitra-action="APPROVE" data-id={p.id} data-name={p.name} class:list={[touchBtnCls, 'bg-[#165B45] text-white hover:bg-[#0F3D2E]']}>
+                      Approve Mitra
+                    </button>
+                    <button type="button" data-prop-mitra-action="REJECT" data-id={p.id} data-name={p.name} class:list={[touchBtnCls, 'bg-red-50 text-red-700 hover:bg-red-100']}>
+                      Reject Mitra
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  data-prop-toggle
+                  data-id={p.id}
+                  data-field="isVerified"
+                  data-name={p.name}
+                  data-on={String(p.isVerified)}
+                  aria-pressed={String(p.isVerified)}
+                  class:list={[touchBtnCls, p.isVerified ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800']}
+                >
+                  {p.isVerified ? '✓ Terverifikasi' : 'Verifikasi'}
+                </button>
+                <button
+                  type="button"
+                  data-prop-toggle
+                  data-id={p.id}
+                  data-field="isPublished"
+                  data-name={p.name}
+                  data-on={String(p.isPublished)}
+                  aria-pressed={String(p.isPublished)}
+                  class:list={[touchBtnCls, p.isPublished ? 'bg-ink text-white' : 'border border-sand bg-white text-stone-700']}
+                >
+                  {p.isPublished ? '✓ Terbit' : 'Terbitkan'}
+                </button>
+                <button type="button" class:list={[touchBtnCls, 'col-span-2 border border-sand bg-white text-stone-700']} data-prop-edit={p.id} data-name={p.name}>
+                  Edit Detail Properti
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <!-- Desktop Table -->
+      <div class:list={[cardCls, 'mt-3 hidden overflow-x-auto md:block']}>
+        <table class="w-full min-w-[760px]">
           <thead class="border-b border-stone-100 bg-stone-50">
             <tr>
               <th class={thCls}>Properti</th>
               <th class={thCls}>Pemilik</th>
-              <th class={thCls}>Tipe</th>
+              <th class={thCls}>Tipe &amp; Approval</th>
               <th class={thCls}>Status</th>
               <th class={thCls}>Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
             {
-              properties.map((p) => (
-                <tr data-market-row="properti" data-search={`${p.name} ${p.ownerName || ''} ${p.owner?.name || ''} ${p.slug} ${p.district}`.toLowerCase()}>
-                  <td class={tdCls}>
-                    <p data-prop-name-cell class="font-bold text-ink">{p.name}</p>
-                    <p class="text-xs text-stone-400">/sewa/{p.slug} · {p.rooms.length} kamar · <span data-prop-district-cell>{p.district}</span></p>
-                  </td>
-                  <td class={tdCls}>
-                    <p>{p.ownerName || p.owner?.name || '—'}</p>
-                    {p.ownerWhatsapp ? (
-                      <a href={waHref(p.ownerWhatsapp)} target="_blank" rel="noopener" class="text-xs font-semibold text-gold-dark hover:underline">
-                        {p.ownerWhatsapp}
-                      </a>
-                    ) : p.owner?.phone ? (
-                      <span class="text-xs text-stone-400">{p.owner.phone}</span>
-                    ) : (
-                      <span class="text-xs text-stone-400">—</span>
-                    )}
-                  </td>
-                  <td class={tdCls}>{p.sourceType === 'INTERNAL_TJAKRA' ? 'Internal The Tjakra' : 'Eksternal'} · {p.kostCategory}</td>
-                  <td class={tdCls}>
-                    <span class:list={['inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold', p.isVerified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']}>
-                      {p.isVerified ? 'Terverifikasi' : 'Menunggu Verifikasi'}
-                    </span>
-                    <span class:list={['ml-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold', p.isPublished ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500']}>
-                      {p.isPublished ? 'Terbit' : 'Tidak Terbit'}
-                    </span>
-                  </td>
-                  <td class={tdCls}>
-                    <div class="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        data-prop-toggle
-                        data-id={p.id}
-                        data-field="isVerified"
-                        data-name={p.name}
-                        data-on={String(p.isVerified)}
-                        aria-pressed={String(p.isVerified)}
-                        class:list={[btnCls, p.isVerified ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-amber-100 text-amber-800 hover:bg-amber-200']}
-                      >
-                        {p.isVerified ? '✓ Terverifikasi' : 'Verifikasi'}
-                      </button>
-                      <button
-                        type="button"
-                        data-prop-toggle
-                        data-id={p.id}
-                        data-field="isPublished"
-                        data-name={p.name}
-                        data-on={String(p.isPublished)}
-                        aria-pressed={String(p.isPublished)}
-                        class:list={[btnCls, p.isPublished ? 'bg-ink text-white hover:bg-pine-700' : 'border border-sand bg-white text-stone-700 hover:border-gold-dark']}
-                      >
-                        {p.isPublished ? '✓ Terbit' : 'Terbitkan'}
-                      </button>
-                      <button type="button" class:list={[btnCls, 'border border-sand bg-white text-stone-700 hover:border-gold-dark']} data-prop-edit={p.id} data-name={p.name}>
-                        Edit Detail
-                      </button>
-                    </div>
-                    <p class="mt-1.5 text-[11px] leading-relaxed text-stone-400">Klik tombol untuk mengubah status. “Edit Detail” mengubah konten yang tampil di /sewa/{p.slug}.</p>
-                  </td>
-                </tr>
-              ))
+              properties.map((p) => {
+                const approval = (p as any).approvalStatus ?? 'APPROVED';
+                const isMitra = p.sourceType === 'PARTNER_MITRA';
+                return (
+                  <tr data-market-row="properti" data-search={`${p.name} ${p.ownerName || ''} ${p.owner?.name || ''} ${p.slug} ${p.district}`.toLowerCase()}>
+                    <td class={tdCls}>
+                      <p data-prop-name-cell class="font-bold text-ink">{p.name}</p>
+                      <p class="text-xs text-stone-400">/kost/{p.slug} · {p.rooms.length} kamar · <span data-prop-district-cell>{p.district}</span></p>
+                    </td>
+                    <td class={tdCls}>
+                      <p>{p.ownerName || p.owner?.name || '—'}</p>
+                      {p.ownerWhatsapp ? (
+                        <a href={waHref(p.ownerWhatsapp)} target="_blank" rel="noopener" class="text-xs font-semibold text-gold-dark hover:underline">
+                          {p.ownerWhatsapp}
+                        </a>
+                      ) : p.owner?.phone ? (
+                        <span class="text-xs text-stone-400">{p.owner.phone}</span>
+                      ) : (
+                        <span class="text-xs text-stone-400">—</span>
+                      )}
+                    </td>
+                    <td class={tdCls}>
+                      <p>{isMitra ? 'Mitra Luar' : 'Internal The Tjakra'} · {p.kostCategory}</p>
+                      {isMitra && (
+                        <span class:list={['mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold', approval === 'PENDING' ? 'bg-amber-100 text-amber-800' : approval === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-700']}>
+                          Mitra: {approval}
+                        </span>
+                      )}
+                    </td>
+                    <td class={tdCls}>
+                      <span class:list={['inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold', p.isVerified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']}>
+                        {p.isVerified ? 'Terverifikasi' : 'Menunggu Verifikasi'}
+                      </span>
+                      <span class:list={['ml-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold', p.isPublished ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500']}>
+                        {p.isPublished ? 'Terbit' : 'Tidak Terbit'}
+                      </span>
+                    </td>
+                    <td class={tdCls}>
+                      <div class="flex flex-wrap gap-1.5">
+                        {isMitra && (
+                          <>
+                            <button type="button" data-prop-mitra-action="APPROVE" data-id={p.id} data-name={p.name} class:list={[btnCls, 'bg-[#165B45] text-white hover:bg-[#0F3D2E]']}>
+                              Approve
+                            </button>
+                            <button type="button" data-prop-mitra-action="REJECT" data-id={p.id} data-name={p.name} class:list={[btnCls, 'bg-red-50 text-red-700 hover:bg-red-100']}>
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          data-prop-toggle
+                          data-id={p.id}
+                          data-field="isVerified"
+                          data-name={p.name}
+                          data-on={String(p.isVerified)}
+                          aria-pressed={String(p.isVerified)}
+                          class:list={[btnCls, p.isVerified ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-amber-100 text-amber-800 hover:bg-amber-200']}
+                        >
+                          {p.isVerified ? '✓ Terverifikasi' : 'Verifikasi'}
+                        </button>
+                        <button
+                          type="button"
+                          data-prop-toggle
+                          data-id={p.id}
+                          data-field="isPublished"
+                          data-name={p.name}
+                          data-on={String(p.isPublished)}
+                          aria-pressed={String(p.isPublished)}
+                          class:list={[btnCls, p.isPublished ? 'bg-ink text-white hover:bg-pine-700' : 'border border-sand bg-white text-stone-700 hover:border-gold-dark']}
+                        >
+                          {p.isPublished ? '✓ Terbit' : 'Terbitkan'}
+                        </button>
+                        <button type="button" class:list={[btnCls, 'border border-sand bg-white text-stone-700 hover:border-gold-dark']} data-prop-edit={p.id} data-name={p.name}>
+                          Edit Detail
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             }
           </tbody>
         </table>
@@ -239,9 +392,32 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       </div>
     </section>
 
+    <!-- TAB 2: INVESTOR LEADS -->
     <section class="mt-8 scroll-mt-6" id="investor-leads" data-tab-panel="leads" role="tabpanel" hidden>
       <h3 class="font-display text-xl font-semibold text-ink">Investor Leads ({leads.length})</h3>
-      <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
+
+      <div class="mt-3 space-y-3 md:hidden">
+        {leads.map((l) => (
+          <article data-market-row="leads" data-search={`${l.fullName} ${l.whatsappNumber} ${l.email || ''} ${l.clusterPackage?.title || ''} ${l.source || ''}`.toLowerCase()} class="rounded-2xl border border-sand bg-white p-4 shadow-card">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-bold text-ink">{l.fullName}</p>
+                <a href={waMsgHref(l.whatsappNumber, `Halo ${l.fullName}, terima kasih telah meminta informasi investasi cluster The Tjakra.`)} target="_blank" rel="noopener" class="text-xs font-semibold text-gold-dark hover:underline">{l.whatsappNumber}</a>
+              </div>
+              <span data-lead-pill class:list={['inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', LEAD_PILL[l.leadStatus] ?? LEAD_PILL.NEW]}>{LEAD_LABEL[l.leadStatus] ?? l.leadStatus}</span>
+            </div>
+            <p class="mt-2 text-xs text-stone-600">{l.clusterPackage?.title || 'Umum'} · {PAYMENT_LABEL[l.paymentMethod] || l.paymentMethod}</p>
+            <div class="mt-3 flex gap-2">
+              <select class:list={[selectCls, 'flex-1']} data-lead-status-select={l.id} aria-label={`Status lead ${l.fullName}`}>
+                {LEAD_STATUSES.map((s) => <option value={s} selected={l.leadStatus === s}>{LEAD_LABEL[s]}</option>)}
+              </select>
+              <button type="button" class:list={[touchBtnCls, 'bg-ink text-white']} data-lead-save={l.id} data-name={l.fullName}>Simpan</button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class:list={[cardCls, 'mt-3 hidden overflow-x-auto md:block']}>
         <table class="w-full min-w-[720px]">
           <thead class="border-b border-stone-100 bg-stone-50">
             <tr>
@@ -286,9 +462,33 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       </div>
     </section>
 
+    <!-- TAB 3: BOOKING SEWA -->
     <section class="mt-8 scroll-mt-6" id="booking-sewa" data-tab-panel="booking" role="tabpanel" hidden>
       <h3 class="font-display text-xl font-semibold text-ink">Booking Sewa Kamar ({roomBookings.length})</h3>
-      <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
+
+      <div class="mt-3 space-y-3 md:hidden">
+        {roomBookings.map((b) => (
+          <article data-market-row="booking" data-search={`${b.bookingCode} ${b.tenantName} ${b.tenantWhatsapp} ${b.room.property.name} ${b.room.roomNameOrNumber}`.toLowerCase()} class="rounded-2xl border border-sand bg-white p-4 shadow-card">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-mono text-xs font-bold text-ink">{b.bookingCode}</p>
+                <p class="font-bold text-ink">{b.tenantName}</p>
+                <p class="text-xs text-stone-500">{b.room.property.name} · Kamar {b.room.roomNameOrNumber}</p>
+              </div>
+              <span data-booking-pill class:list={['inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', SEWA_BOOKING_PILL[b.bookingStatus] ?? SEWA_BOOKING_PILL.PENDING]}>{BOOKING_LABEL[b.bookingStatus] ?? b.bookingStatus}</span>
+            </div>
+            <p class="mt-2 text-xs font-semibold text-stone-600">{b.checkInDate.toLocaleDateString('id-ID')} · {b.durationMonths} bln · {formatIDR(b.totalAmount)}</p>
+            <div class="mt-3 flex gap-2">
+              <select class:list={[selectCls, 'flex-1']} data-booking-status-select={b.id} aria-label={`Status booking ${b.bookingCode}`}>
+                {BOOKING_STATUSES.map((s) => <option value={s} selected={b.bookingStatus === s}>{BOOKING_LABEL[s]}</option>)}
+              </select>
+              <button type="button" class:list={[touchBtnCls, 'bg-ink text-white']} data-booking-save={b.id} data-name={`${b.tenantName} · ${b.bookingCode}`}>Simpan</button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class:list={[cardCls, 'mt-3 hidden overflow-x-auto md:block']}>
         <table class="w-full min-w-[760px]">
           <thead class="border-b border-stone-100 bg-stone-50">
             <tr>
@@ -331,20 +531,44 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
             }
           </tbody>
         </table>
-        {roomBookings.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada pengajuan sewa dari /sewa.</p>}
+        {roomBookings.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada pengajuan sewa dari /kost.</p>}
         <p data-panel-empty="booking" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada booking yang cocok dengan pencarian.</p>
       </div>
     </section>
 
+    <!-- TAB 4: PAKET CLUSTER -->
     <section class="mt-8 scroll-mt-6" id="paket-cluster" data-tab-panel="cluster" role="tabpanel" hidden>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 class="font-display text-xl font-semibold text-ink">Paket Cluster Investasi ({clusterPackages.length})</h3>
-          <p class="mt-1 max-w-2xl text-sm text-stone-500">Paket aktif tampil di kalkulator ROI, showcase, dan formulir brosur halaman /investasi. Harga final terhitung otomatis: harga awal − diskon.</p>
+          <p class="mt-1 max-w-2xl text-sm text-stone-500">Paket aktif tampil di kalkulator ROI, showcase, dan formulir brosur halaman /investasi.</p>
         </div>
-        <button type="button" id="cluster-add-btn" class="btn btn-gold btn-sm">+ Tambah Paket</button>
+        <button type="button" id="cluster-add-btn" class="btn btn-gold min-h-[44px] px-4">+ Tambah Paket</button>
       </div>
-      <div class:list={[cardCls, 'mt-3 overflow-x-auto']}>
+
+      <div class="mt-3 space-y-3 md:hidden">
+        {clusterPackages.map((p) => (
+          <article data-market-row="cluster" data-search={`${p.title} ${p.slug} ${p.totalRooms} kamar`.toLowerCase()} class="rounded-2xl border border-sand bg-white p-4 shadow-card">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-bold text-ink">{p.title}</p>
+                <p class="text-xs text-stone-500">{p.totalRooms} kamar · {formatIDR(Number(p.finalPrice))} · DP {Number(p.dpPercentage)}%</p>
+              </div>
+              <span class:list={['shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', p.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500']}>
+                {p.isActive ? 'Aktif' : 'Nonaktif'}
+              </span>
+            </div>
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" class:list={[touchBtnCls, 'border border-sand bg-white text-stone-700']} data-cluster-edit={p.id} data-name={p.title}>Edit</button>
+              <button type="button" data-cluster-toggle data-id={p.id} data-name={p.title} data-on={String(p.isActive)} aria-pressed={String(p.isActive)} class:list={[touchBtnCls, p.isActive ? 'bg-stone-200 text-stone-700' : 'bg-emerald-600 text-white']}>
+                {p.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class:list={[cardCls, 'mt-3 hidden overflow-x-auto md:block']}>
         <table class="w-full min-w-[720px]">
           <thead class="border-b border-stone-100 bg-stone-50">
             <tr>
@@ -397,21 +621,189 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
             }
           </tbody>
         </table>
-        {clusterPackages.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada paket cluster. Klik “Tambah Paket” untuk membuat paket pertama yang tampil di /investasi.</p>}
+        {clusterPackages.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada paket cluster.</p>}
         <p data-panel-empty="cluster" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada paket yang cocok dengan pencarian.</p>
       </div>
     </section>
 
-    <!-- Modal Edit Detail Properti (/sewa) -->
+    <!-- TAB 5: UNIT SITEPLAN CLUSTER -->
+    <section class="mt-8 scroll-mt-6" id="siteplan" data-tab-panel="siteplan" role="tabpanel" hidden>
+      <div>
+        <h3 class="font-display text-xl font-semibold text-ink">Status Unit Siteplan Cluster ({clusterUnits.length})</h3>
+        <p class="mt-1 text-sm text-stone-500">Ubah status blok/kavling (Available, Booked, Sold) — langsung tampil real-time di peta siteplan /investasi/[cluster].</p>
+      </div>
+
+      <div class="mt-3 space-y-3 md:hidden">
+        {clusterUnits.map((u) => (
+          <article data-market-row="siteplan" data-search={`${u.unitCode} ${u.clusterSlug} ${u.typeName} ${u.block}`.toLowerCase()} class="rounded-2xl border border-sand bg-white p-4 shadow-card">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-display text-base font-semibold text-ink">Unit {u.unitCode} · Blok {u.block}</p>
+                <p class="text-xs text-stone-500">{CLUSTER_LABEL[u.clusterSlug] ?? u.clusterSlug} · {u.typeName}</p>
+              </div>
+              <span data-unit-pill class:list={['inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', UNIT_STATUS_PILL[u.status] ?? UNIT_STATUS_PILL.AVAILABLE]}>
+                {UNIT_STATUS_LABEL[u.status] ?? u.status}
+              </span>
+            </div>
+            <div class="mt-3 flex gap-2">
+              <select class:list={[selectCls, 'flex-1']} data-unit-status-select={u.id} aria-label={`Status unit ${u.unitCode}`}>
+                <option value="AVAILABLE" selected={u.status === 'AVAILABLE'}>Available</option>
+                <option value="BOOKED" selected={u.status === 'BOOKED'}>Booked</option>
+                <option value="SOLD" selected={u.status === 'SOLD'}>Sold</option>
+              </select>
+              <button type="button" class:list={[touchBtnCls, 'bg-[#0F3D2E] text-white']} data-unit-save={u.id} data-name={`${u.unitCode} (${u.clusterSlug})`}>Simpan</button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class:list={[cardCls, 'mt-3 hidden overflow-x-auto md:block']}>
+        <table class="w-full min-w-[720px]">
+          <thead class="border-b border-stone-100 bg-stone-50">
+            <tr>
+              <th class={thCls}>Kode Unit</th>
+              <th class={thCls}>Cluster</th>
+              <th class={thCls}>Tipe &amp; Spesifikasi</th>
+              <th class={thCls}>Status Real-time</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-stone-100">
+            {clusterUnits.map((u) => (
+              <tr data-market-row="siteplan" data-search={`${u.unitCode} ${u.clusterSlug} ${u.typeName} ${u.block}`.toLowerCase()}>
+                <td class={tdCls}>
+                  <p class="font-display text-base font-bold text-ink">{u.unitCode}</p>
+                  <p class="text-xs text-stone-400">Blok {u.block}</p>
+                </td>
+                <td class={tdCls}>
+                  <p class="font-semibold text-ink">{CLUSTER_LABEL[u.clusterSlug] ?? u.clusterSlug}</p>
+                  <p class="text-xs text-stone-400">/investasi/{u.clusterSlug}</p>
+                </td>
+                <td class={tdCls}>
+                  <p>{u.typeName} ({u.totalRooms} kamar)</p>
+                  <p class="text-xs text-stone-400">
+                    {u.landArea ? `LT ${u.landArea}m²` : ''}{u.buildingArea ? ` · LB ${u.buildingArea}m²` : ''}
+                    {u.price ? ` · ${formatIDR(Number(u.price))}` : ''}
+                  </p>
+                </td>
+                <td class={tdCls}>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span data-unit-pill class:list={['inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', UNIT_STATUS_PILL[u.status] ?? UNIT_STATUS_PILL.AVAILABLE]}>
+                      {UNIT_STATUS_LABEL[u.status] ?? u.status}
+                    </span>
+                    <select class={selectCls} data-unit-status-select={u.id} aria-label={`Status unit ${u.unitCode}`}>
+                      <option value="AVAILABLE" selected={u.status === 'AVAILABLE'}>Available</option>
+                      <option value="BOOKED" selected={u.status === 'BOOKED'}>Booked</option>
+                      <option value="SOLD" selected={u.status === 'SOLD'}>Sold</option>
+                    </select>
+                    <button type="button" class:list={[btnCls, 'bg-[#0F3D2E] text-white hover:bg-[#165B45]']} data-unit-save={u.id} data-name={`${u.unitCode} (${u.clusterSlug})`}>
+                      Simpan
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {clusterUnits.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada data unit siteplan (jalankan migrasi &amp; seed).</p>}
+        <p data-panel-empty="siteplan" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada unit yang cocok dengan pencarian.</p>
+      </div>
+    </section>
+
+    <!-- TAB 6: PROMO BULANAN -->
+    <section class="mt-8 scroll-mt-6" id="promo-bulanan" data-tab-panel="promo" role="tabpanel" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 class="font-display text-xl font-semibold text-ink">Manajemen Promo Bulanan ({monthlyPromos.length})</h3>
+          <p class="mt-1 text-sm text-stone-500">Banner promo aktif tampil otomatis di halaman /investasi dan /investasi/[cluster] sesuai periode tanggal.</p>
+        </div>
+        <button type="button" id="promo-add-btn" class="btn btn-gold min-h-[44px] px-4">+ Tambah Promo Bulanan</button>
+      </div>
+
+      <div class="mt-3 space-y-3 md:hidden">
+        {monthlyPromos.map((pr) => (
+          <article data-market-row="promo" data-search={`${pr.title} ${pr.clusterSlug || 'semua'} ${pr.badgeText || ''}`.toLowerCase()} class="rounded-2xl border border-sand bg-white p-4 shadow-card">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="font-bold text-ink">{pr.title}</p>
+                <p class="text-xs text-stone-500">
+                  {pr.clusterSlug ? CLUSTER_LABEL[pr.clusterSlug] ?? pr.clusterSlug : 'Semua Cluster'} · {pr.startDate.toLocaleDateString('id-ID')} – {pr.endDate.toLocaleDateString('id-ID')}
+                </p>
+              </div>
+              <span class:list={['shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', pr.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500']}>
+                {pr.isActive ? 'Aktif' : 'Nonaktif'}
+              </span>
+            </div>
+            <div class="mt-3 grid grid-cols-3 gap-2">
+              <button type="button" class:list={[touchBtnCls, 'border border-sand bg-white text-stone-700']} data-promo-edit={pr.id}>Edit</button>
+              <button type="button" data-promo-toggle={pr.id} data-on={String(pr.isActive)} data-name={pr.title} class:list={[touchBtnCls, pr.isActive ? 'bg-stone-200 text-stone-700' : 'bg-emerald-600 text-white']}>
+                {pr.isActive ? 'Off' : 'On'}
+              </button>
+              <button type="button" data-promo-delete={pr.id} data-name={pr.title} class:list={[touchBtnCls, 'bg-red-50 text-red-700']}>Hapus</button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class:list={[cardCls, 'mt-3 hidden overflow-x-auto md:block']}>
+        <table class="w-full min-w-[760px]">
+          <thead class="border-b border-stone-100 bg-stone-50">
+            <tr>
+              <th class={thCls}>Banner Promo</th>
+              <th class={thCls}>Cluster Terkait</th>
+              <th class={thCls}>Periode</th>
+              <th class={thCls}>Status</th>
+              <th class={thCls}>Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-stone-100">
+            {monthlyPromos.map((pr) => (
+              <tr data-market-row="promo" data-search={`${pr.title} ${pr.clusterSlug || 'semua'} ${pr.badgeText || ''}`.toLowerCase()}>
+                <td class={tdCls}>
+                  <div class="flex items-center gap-3">
+                    {pr.imageUrl && <img src={pr.imageUrl} alt="" loading="lazy" class="h-11 w-16 shrink-0 rounded-lg object-cover ring-1 ring-stone-200" />}
+                    <div class="min-w-0">
+                      <p class="font-bold text-ink">{pr.title}</p>
+                      <p class="line-clamp-1 text-xs text-stone-400">{pr.badgeText || 'Promo'} · {pr.subtitle || '—'}</p>
+                    </div>
+                  </div>
+                </td>
+                <td class={tdCls}>{pr.clusterSlug ? CLUSTER_LABEL[pr.clusterSlug] ?? pr.clusterSlug : 'Semua Cluster'}</td>
+                <td class={tdCls}>
+                  <span class="text-xs font-medium">{pr.startDate.toLocaleDateString('id-ID')} – {pr.endDate.toLocaleDateString('id-ID')}</span>
+                </td>
+                <td class={tdCls}>
+                  <span class:list={['inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold', pr.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500']}>
+                    {pr.isActive ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </td>
+                <td class={tdCls}>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" class:list={[btnCls, 'border border-sand bg-white text-stone-700']} data-promo-edit={pr.id}>Edit</button>
+                    <button type="button" data-promo-toggle={pr.id} data-on={String(pr.isActive)} data-name={pr.title} class:list={[btnCls, pr.isActive ? 'bg-stone-200 text-stone-700' : 'bg-emerald-600 text-white']}>
+                      {pr.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                    </button>
+                    <button type="button" data-promo-delete={pr.id} data-name={pr.title} class:list={[btnCls, 'bg-red-50 text-red-700 hover:bg-red-100']}>Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {monthlyPromos.length === 0 && <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada promo bulanan. Klik “+ Tambah Promo Bulanan”.</p>}
+        <p data-panel-empty="promo" class="hidden px-4 py-8 text-center text-sm text-stone-400">Tidak ada promo yang cocok dengan pencarian.</p>
+      </div>
+    </section>
+
+    <!-- Modal Edit Detail Properti (/kost) -->
     <div id="prop-edit-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="prop-edit-title">
-      <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lux sm:p-8">
+      <div class="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lux sm:p-8">
         <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Edit Properti · /sewa</p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Edit Properti · /kost</p>
             <h3 id="prop-edit-title" class="mt-1 font-display text-xl font-medium tracking-tight text-ink">Detail properti</h3>
-            <p class="mt-1 text-xs leading-relaxed text-stone-500">Harga &amp; status kamar properti internal dikelola di panel Kamar dan tersinkron otomatis. Slug tidak berubah.</p>
+            <p class="mt-1 text-xs leading-relaxed text-stone-500">Perubahan langsung tampil di katalog /kost. Slug tidak berubah.</p>
           </div>
-          <button type="button" data-close-prop-edit aria-label="Tutup" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl leading-none text-stone-400 transition hover:bg-cream hover:text-ink">&times;</button>
+          <button type="button" data-close-prop-edit aria-label="Tutup" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl leading-none text-stone-400 transition hover:bg-cream hover:text-ink">&times;</button>
         </div>
         <form id="prop-edit-form" class="mt-5 grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="id" />
@@ -461,8 +853,8 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           </div>
           <p id="prop-edit-msg" class="hidden text-sm font-medium sm:col-span-2" role="status"></p>
           <div class="flex justify-end gap-2 sm:col-span-2">
-            <button type="button" data-close-prop-edit class="btn btn-outline">Batal</button>
-            <button type="submit" id="prop-edit-submit" class="btn btn-gold">Simpan ke /sewa</button>
+            <button type="button" data-close-prop-edit class="btn btn-outline min-h-[44px]">Batal</button>
+            <button type="submit" id="prop-edit-submit" class="btn btn-gold min-h-[44px]">Simpan ke /kost</button>
           </div>
         </form>
       </div>
@@ -470,14 +862,14 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
 
     <!-- Modal Paket Cluster (/investasi) -->
     <div id="cluster-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="cluster-modal-title">
-      <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lux sm:p-8">
+      <div class="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lux sm:p-8">
         <div class="flex items-start justify-between gap-4">
           <div>
             <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-dark">Paket Cluster · /investasi</p>
             <h3 id="cluster-modal-title" class="mt-1 font-display text-xl font-medium tracking-tight text-ink">Tambah paket cluster</h3>
             <p class="mt-1 text-xs leading-relaxed text-stone-500">Harga final terhitung otomatis (harga awal − diskon) dan langsung dipakai kalkulator ROI publik.</p>
           </div>
-          <button type="button" data-close-cluster-modal aria-label="Tutup" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl leading-none text-stone-400 transition hover:bg-cream hover:text-ink">&times;</button>
+          <button type="button" data-close-cluster-modal aria-label="Tutup" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl leading-none text-stone-400 transition hover:bg-cream hover:text-ink">&times;</button>
         </div>
         <form id="cluster-form" class="mt-5 grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="id" />
@@ -509,8 +901,8 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
             <input id="cl-badge" name="promoBadge" class="field-input" placeholder="Promo Merdeka — Hemat Rp400 Juta" />
           </div>
           <div class="flex items-end pb-1">
-            <label for="cl-active" class="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-ink">
-              <input id="cl-active" name="isActive" type="checkbox" checked class="h-4 w-4 accent-[#AC8650]" />
+            <label for="cl-active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-ink">
+              <input id="cl-active" name="isActive" type="checkbox" checked class="h-4 w-4 accent-[#C5A059]" />
               Aktif di /investasi
             </label>
           </div>
@@ -524,22 +916,87 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
           </div>
           <div class="sm:col-span-2">
             <label class="form-label" for="cl-location">Lokasi Paket</label>
-            <input id="cl-location" name="location" class="field-input" placeholder="Jl. Mulawarman Raya, Tembalang, Semarang (kosongkan = alamat cluster bawaan)" />
+            <input id="cl-location" name="location" class="field-input" placeholder="Jl. Mulawarman Raya, Tembalang, Semarang" />
           </div>
           <div class="sm:col-span-2">
             <span class="form-label">Foto Paket — hingga 5 foto (tampil di /investasi)</span>
             <input id="cl-gallery-files" type="file" accept="image/*" multiple class="w-full text-xs text-stone-600 file:mr-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2 file:text-xs file:font-bold file:text-ink hover:file:bg-gold-light" />
             <div class="mt-3 flex items-center gap-2">
               <input id="cl-image-url" type="url" placeholder="Atau tempel URL gambar (https://…)" class="field-input" />
-              <button type="button" id="cl-image-add-url" class="shrink-0 rounded-lg bg-cream px-3.5 py-2.5 text-xs font-bold text-ink transition hover:bg-gold-light active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">+ Tambah URL</button>
+              <button type="button" id="cl-image-add-url" class="min-h-[44px] shrink-0 rounded-lg bg-cream px-3.5 py-2.5 text-xs font-bold text-ink transition hover:bg-gold-light">+ Tambah URL</button>
             </div>
             <div id="cl-gallery-previews" class="mt-3 flex flex-wrap gap-2"></div>
-            <p class="mt-1.5 text-[11px] text-stone-400">Upload otomatis dikompresi; foto pertama menjadi sampul kartu cluster di /investasi. Klik × pada foto untuk menghapusnya.</p>
           </div>
           <p id="cluster-msg" class="hidden text-sm font-medium sm:col-span-2" role="status"></p>
           <div class="flex justify-end gap-2 sm:col-span-2">
-            <button type="button" data-close-cluster-modal class="btn btn-outline">Batal</button>
-            <button type="submit" id="cluster-submit" class="btn btn-gold">Simpan Paket</button>
+            <button type="button" data-close-cluster-modal class="btn btn-outline min-h-[44px]">Batal</button>
+            <button type="submit" id="cluster-submit" class="btn btn-gold min-h-[44px]">Simpan Paket</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Promo Bulanan -->
+    <div id="promo-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="promo-modal-title">
+      <div class="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lux sm:p-8">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="eyebrow text-gold-dark">Promo Bulanan · /investasi</p>
+            <h3 id="promo-modal-title" class="mt-1 font-display text-xl font-semibold text-ink">Tambah Promo Bulanan</h3>
+          </div>
+          <button type="button" data-close-promo-modal aria-label="Tutup" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl text-stone-400 hover:bg-cream hover:text-ink">&times;</button>
+        </div>
+        <form id="promo-form" class="mt-5 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="id" />
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pr-title">Judul Banner Promo *</label>
+            <input id="pr-title" name="title" required class="field-input" placeholder="Promo Spesial Bulan Ini — Hemat Rp400 Juta" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pr-sub">Subjudul / Deskripsi Promo</label>
+            <textarea id="pr-sub" name="subtitle" rows="2" class="field-input" placeholder="Berlaku untuk pembelian cluster 12 & 20 kamar dengan DP 20% KPR…"></textarea>
+          </div>
+          <div>
+            <label class="form-label" for="pr-badge">Badge Label</label>
+            <input id="pr-badge" name="badgeText" class="field-input" placeholder="Promo Terbatas" />
+          </div>
+          <div>
+            <label class="form-label" for="pr-cluster">Cluster Terkait</label>
+            <select id="pr-cluster" name="clusterSlug" class="field-input">
+              <option value="">Semua Cluster (/investasi)</option>
+              {CLUSTERS.map((c) => <option value={c.slug}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="pr-start">Tanggal Mulai *</label>
+            <input id="pr-start" name="startDate" type="date" required class="field-input" />
+          </div>
+          <div>
+            <label class="form-label" for="pr-end">Tanggal Selesai *</label>
+            <input id="pr-end" name="endDate" type="date" required class="field-input" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="pr-img">URL Gambar Banner (opsional)</label>
+            <input id="pr-img" name="imageUrl" type="url" class="field-input" placeholder="https://images.unsplash.com/..." />
+          </div>
+          <div>
+            <label class="form-label" for="pr-cta-label">Teks Tombol CTA</label>
+            <input id="pr-cta-label" name="ctaLabel" class="field-input" placeholder="Klaim Promo & Minta Brosur" />
+          </div>
+          <div>
+            <label class="form-label" for="pr-cta-url">Link CTA</label>
+            <input id="pr-cta-url" name="ctaUrl" class="field-input" placeholder="#request-brosur" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="pr-active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-ink">
+              <input id="pr-active" name="isActive" type="checkbox" checked class="h-5 w-5 accent-[#C5A059]" />
+              Aktifkan banner promo di website
+            </label>
+          </div>
+          <p id="promo-msg" class="hidden text-sm font-medium sm:col-span-2" role="status"></p>
+          <div class="flex justify-end gap-2 sm:col-span-2">
+            <button type="button" data-close-promo-modal class="btn btn-outline min-h-[44px]">Batal</button>
+            <button type="submit" id="promo-submit" class="btn btn-gold min-h-[44px]">Simpan Promo</button>
           </div>
         </form>
       </div>
@@ -547,14 +1004,15 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
   </AdminShell>
 </MainLayout>
 
-<script define:vars={{ propertyEditData, clusterEditData }}>
+<script define:vars={{ propertyEditData, clusterEditData, promoEditData }}>
   const toast = window.__adminToast;
   const askConfirm = window.__adminConfirm;
   const processImage = window.__adminProcessImage;
-  async function patchJson(url, body) {
-    const res = await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  async function patchJson(url, body, method = "PATCH") {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Request gagal");
+    return data;
   }
   const LEAD_LABEL_CLIENT = { NEW: "Baru", CONTACTED: "Dihubungi", SURVEY_SCHEDULED: "Survei Terjadwal", NEGOTIATION: "Negosiasi", CLOSED: "Deal", LOST: "Gagal" };
   const LEAD_PILL_CLIENT = {
@@ -572,6 +1030,12 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     CHECKED_IN: "bg-emerald-50 text-emerald-700 ring-emerald-600/25",
     CANCELLED: "bg-red-50 text-red-700 ring-red-600/25"
   };
+  const UNIT_LABEL_CLIENT = { AVAILABLE: "Available", BOOKED: "Booked", SOLD: "Sold" };
+  const UNIT_PILL_CLIENT = {
+    AVAILABLE: "bg-emerald-50 text-emerald-700 ring-emerald-600/25",
+    BOOKED: "bg-amber-50 text-amber-800 ring-amber-600/25",
+    SOLD: "bg-stone-200 text-stone-700 ring-stone-400/40"
+  };
   const PILL_BASE = "inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1";
   function paintPill(el, label, cls) {
     if (!el) return;
@@ -587,7 +1051,22 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       btn.disabled = false;
     }, 1600);
   }
-  const HASH_TAB = { "#properti": "properti", "#investor-leads": "leads", "#booking-sewa": "booking", "#paket-cluster": "cluster" };
+  const HASH_TAB = {
+    "#properti": "properti",
+    "#investor-leads": "leads",
+    "#booking-sewa": "booking",
+    "#paket-cluster": "cluster",
+    "#siteplan": "siteplan",
+    "#promo-bulanan": "promo",
+  };
+  const TAB_HASH = {
+    properti: "#properti",
+    leads: "#investor-leads",
+    booking: "#booking-sewa",
+    cluster: "#paket-cluster",
+    siteplan: "#siteplan",
+    promo: "#promo-bulanan",
+  };
   let activeTab = HASH_TAB[window.location.hash] || "properti";
   function paintTabs() {
     document.querySelectorAll("[data-market-tab]").forEach((btn) => {
@@ -625,8 +1104,7 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
   document.querySelectorAll("[data-market-tab]").forEach((btn, idx, all) => {
     btn.addEventListener("click", () => {
       activeTab = btn.dataset.marketTab || "properti";
-      const hash = activeTab === "properti" ? "#properti" : activeTab === "leads" ? "#investor-leads" : activeTab === "cluster" ? "#paket-cluster" : "#booking-sewa";
-      history.replaceState(null, "", hash);
+      history.replaceState(null, "", TAB_HASH[activeTab] || "#properti");
       paintTabs();
       applyMarketSearch();
     });
@@ -642,6 +1120,32 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
   document.getElementById("market-search")?.addEventListener("input", applyMarketSearch);
   paintTabs();
   applyMarketSearch();
+
+  // Approve / Reject Mitra
+  document.querySelectorAll("[data-prop-mitra-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const action = btn.dataset.propMitraAction;
+      const id = btn.dataset.id;
+      const name = btn.dataset.name || "properti ini";
+      const isApprove = action === "APPROVE";
+      const ok = await askConfirm(
+        isApprove ? "Approve & terbitkan listing mitra?" : "Tolak listing mitra?",
+        isApprove ? `${name} akan diverifikasi dan langsung tampil di katalog publik /kost.` : `${name} akan ditolak dan tidak tampil di katalog publik /kost.`
+      );
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        await patchJson("/api/admin/properti/status", { id, action });
+        sessionStorage.setItem("admin-toast", isApprove ? `Listing ${name} disetujui & terbit di /kost.` : `Listing ${name} ditolak.`);
+        window.location.reload();
+      } catch (err) {
+        toast(err?.message || "Gagal memperbarui status mitra.", false);
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Toggle Verifikasi / Terbit Properti
   const PROP_ON_LABEL = { isVerified: "\u2713 Terverifikasi", isPublished: "\u2713 Terbit" };
   const PROP_OFF_LABEL = { isVerified: "Verifikasi", isPublished: "Terbitkan" };
   const PROP_ON_CLS = { isVerified: "bg-emerald-600 text-white hover:bg-emerald-700", isPublished: "bg-ink text-white hover:bg-pine-700" };
@@ -651,7 +1155,7 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     btn.dataset.on = String(on);
     btn.setAttribute("aria-pressed", String(on));
     btn.textContent = on ? PROP_ON_LABEL[field] : PROP_OFF_LABEL[field];
-    btn.className = `btn btn-sm ${on ? PROP_ON_CLS[field] : PROP_OFF_CLS[field]}`;
+    btn.className = `btn btn-sm min-h-[44px] sm:min-h-[34px] ${on ? PROP_ON_CLS[field] : PROP_OFF_CLS[field]}`;
   }
   document.querySelectorAll("[data-prop-toggle]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -659,10 +1163,10 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       const field = btn.dataset.field || "isVerified";
       const nextOn = btn.dataset.on !== "true";
       const name = btn.dataset.name || "properti ini";
-      const fieldLabel = field === "isVerified" ? "verifikasi" : "publikasi (/sewa)";
+      const fieldLabel = field === "isVerified" ? "verifikasi" : "publikasi (/kost)";
       const ok = await askConfirm(
         nextOn ? "Aktifkan status ini?" : "Nonaktifkan status ini?",
-        `${name} akan ${nextOn ? "mengaktifkan" : "menonaktifkan"} ${fieldLabel}. Perubahan langsung tercermin pada data properti.`
+        `${name} akan ${nextOn ? "mengaktifkan" : "menonaktifkan"} ${fieldLabel}.`
       );
       if (!ok) return;
       btn.disabled = true;
@@ -671,16 +1175,19 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
         paintPropToggle(btn, nextOn);
         toast(`Status ${fieldLabel} ${name} diperbarui.`);
       } catch (err) {
-        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
+        toast(err?.message || "Gagal menyimpan perubahan.", false);
       } finally {
         btn.disabled = false;
       }
     });
   });
+
+  // Investor Leads Save
   document.querySelectorAll("[data-lead-save]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (btn.disabled) return;
-      const select = document.querySelector(`[data-lead-status-select="${btn.dataset.leadSave}"]`);
+      const container = btn.closest("tr, article");
+      const select = container?.querySelector(`[data-lead-status-select="${btn.dataset.leadSave}"]`);
       if (!select) return;
       const name = btn.dataset.name || "lead ini";
       const ok = await askConfirm("Simpan status lead?", `${name} akan diubah menjadi \u201C${LEAD_LABEL_CLIENT[select.value] || select.value}\u201D.`);
@@ -690,21 +1197,23 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       btn.textContent = "Menyimpan\u2026";
       try {
         await patchJson("/api/admin/leads/status", { id: btn.dataset.leadSave, leadStatus: select.value });
-        const row = btn.closest("tr");
-        paintPill(row?.querySelector("[data-lead-pill]") ?? null, LEAD_LABEL_CLIENT[select.value] || select.value, LEAD_PILL_CLIENT[select.value] || LEAD_PILL_CLIENT.NEW);
+        paintPill(container?.querySelector("[data-lead-pill]") ?? null, LEAD_LABEL_CLIENT[select.value] || select.value, LEAD_PILL_CLIENT[select.value] || LEAD_PILL_CLIENT.NEW);
         flashSaved(btn);
         toast(`Status lead ${name} disimpan.`);
       } catch (err) {
         btn.textContent = original;
         btn.disabled = false;
-        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
+        toast(err?.message || "Gagal menyimpan perubahan.", false);
       }
     });
   });
+
+  // Booking Sewa Save
   document.querySelectorAll("[data-booking-save]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (btn.disabled) return;
-      const select = document.querySelector(`[data-booking-status-select="${btn.dataset.bookingSave}"]`);
+      const container = btn.closest("tr, article");
+      const select = container?.querySelector(`[data-booking-status-select="${btn.dataset.bookingSave}"]`);
       if (!select) return;
       const name = btn.dataset.name || "booking ini";
       const ok = await askConfirm("Simpan status booking?", `${name} akan diubah menjadi \u201C${BOOKING_LABEL_CLIENT[select.value] || select.value}\u201D.`);
@@ -714,17 +1223,42 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       btn.textContent = "Menyimpan\u2026";
       try {
         await patchJson("/api/admin/sewa-bookings/status", { id: btn.dataset.bookingSave, bookingStatus: select.value });
-        const row = btn.closest("tr");
-        paintPill(row?.querySelector("[data-booking-pill]") ?? null, BOOKING_LABEL_CLIENT[select.value] || select.value, BOOKING_PILL_CLIENT[select.value] || BOOKING_PILL_CLIENT.PENDING);
+        paintPill(container?.querySelector("[data-booking-pill]") ?? null, BOOKING_LABEL_CLIENT[select.value] || select.value, BOOKING_PILL_CLIENT[select.value] || BOOKING_PILL_CLIENT.PENDING);
         flashSaved(btn);
         toast(`Status booking ${name} disimpan.`);
       } catch (err) {
         btn.textContent = original;
         btn.disabled = false;
-        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
+        toast(err?.message || "Gagal menyimpan perubahan.", false);
       }
     });
   });
+
+  // Siteplan Unit Status Save
+  document.querySelectorAll("[data-unit-save]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      const container = btn.closest("tr, article");
+      const select = container?.querySelector(`[data-unit-status-select="${btn.dataset.unitSave}"]`);
+      if (!select) return;
+      const name = btn.dataset.name || "unit ini";
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "Menyimpan\u2026";
+      try {
+        await patchJson("/api/admin/cluster-units/status", { id: btn.dataset.unitSave, status: select.value });
+        paintPill(container?.querySelector("[data-unit-pill]") ?? null, UNIT_LABEL_CLIENT[select.value] || select.value, UNIT_PILL_CLIENT[select.value] || UNIT_PILL_CLIENT.AVAILABLE);
+        flashSaved(btn);
+        toast(`Status unit ${name} diperbarui ke ${UNIT_LABEL_CLIENT[select.value] || select.value}.`);
+      } catch (err) {
+        btn.textContent = original;
+        btn.disabled = false;
+        toast(err?.message || "Gagal menyimpan status unit.", false);
+      }
+    });
+  });
+
+  // Edit Properti Modal
   const propModal = document.getElementById("prop-edit-modal");
   const propForm = document.getElementById("prop-edit-form");
   const propMsg = document.getElementById("prop-edit-msg");
@@ -732,6 +1266,7 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     if (!el) return;
     el.className = `text-sm font-medium sm:col-span-2 ${ok ? "text-emerald-700" : "text-red-700"}`;
     el.textContent = text;
+    el.classList.remove("hidden");
   }
   function openPropModal(id) {
     const p = propertyEditData.find((item) => item.id === id);
@@ -761,9 +1296,7 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     btn.addEventListener("click", () => openPropModal(btn.dataset.propEdit || btn.getAttribute("data-prop-edit") || ""));
   });
   document.querySelectorAll("[data-close-prop-edit]").forEach((btn) => btn.addEventListener("click", closePropModal));
-  propModal?.addEventListener("click", (e) => {
-    if (e.target === propModal) closePropModal();
-  });
+  propModal?.addEventListener("click", (e) => { if (e.target === propModal) closePropModal(); });
   propForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById("prop-edit-submit");
@@ -781,36 +1314,22 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       generalFacilities: String(fd.get("generalFacilitiesText") || ""),
       rules: String(fd.get("rulesText") || "")
     };
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Menyimpan\u2026";
-    }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Menyimpan\u2026"; }
     try {
-      const res = await fetch("/api/admin/properti/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || "Gagal menyimpan properti.");
-      const editBtn = propForm.querySelector('input[name="id"]');
-      const row = document.querySelector(`[data-prop-edit="${payload.id}"]`)?.closest("tr");
-      if (row) {
-        const nameCell = row.querySelector("[data-prop-name-cell]");
-        const districtCell = row.querySelector("[data-prop-district-cell]");
-        if (nameCell) nameCell.textContent = json.property.name;
-        if (districtCell) districtCell.textContent = json.property.district;
-      }
+      const json = await patchJson("/api/admin/properti/update", payload);
       const idx = propertyEditData.findIndex((item) => item.id === payload.id);
       if (idx >= 0 && json.property) propertyEditData[idx] = { ...propertyEditData[idx], ...json.property };
-      setFormMsg(propMsg, "Detail properti tersimpan dan langsung tampil di /sewa.", true);
-      toast("Detail properti diperbarui di /sewa.");
-      setTimeout(closePropModal, 700);
+      setFormMsg(propMsg, "Detail properti tersimpan dan langsung tampil di /kost.", true);
+      toast("Detail properti diperbarui di /kost.");
+      setTimeout(() => window.location.reload(), 650);
     } catch (err) {
       setFormMsg(propMsg, err?.message || "Gagal menyimpan properti.", false);
     } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Simpan ke /sewa";
-      }
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Simpan ke /kost"; }
     }
   });
+
+  // Paket Cluster Modal
   const clusterModal = document.getElementById("cluster-modal");
   const clusterForm = document.getElementById("cluster-form");
   const clusterMsg = document.getElementById("cluster-msg");
@@ -835,19 +1354,12 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       const wrap = document.createElement("div");
       wrap.className = "relative h-16 w-24 overflow-hidden rounded-lg ring-1 ring-stone-200";
       const img = document.createElement("img");
-      img.src = src;
-      img.alt = "";
-      img.className = "h-full w-full object-cover";
-      img.loading = "lazy";
+      img.src = src; img.alt = ""; img.className = "h-full w-full object-cover"; img.loading = "lazy";
       const btn = document.createElement("button");
-      btn.type = "button";
-      btn.setAttribute("aria-label", "Hapus foto");
-      btn.dataset.clRemoveIndex = String(idx);
-      btn.className = "absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-sm leading-none text-white transition hover:bg-ink";
+      btn.type = "button"; btn.setAttribute("aria-label", "Hapus foto"); btn.dataset.clRemoveIndex = String(idx);
+      btn.className = "absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-sm leading-none text-white";
       btn.textContent = "\u00d7";
-      wrap.appendChild(img);
-      wrap.appendChild(btn);
-      clPreviewsEl.appendChild(wrap);
+      wrap.appendChild(img); wrap.appendChild(btn); clPreviewsEl.appendChild(wrap);
     });
   }
   clPreviewsEl?.addEventListener("click", (e) => {
@@ -861,19 +1373,9 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     const files = [...(input.files ?? [])];
     if (files.length === 0) return;
     const room = CL_MAX_GALLERY - clusterGallery.length;
-    if (room <= 0) {
-      toast("Maksimal 5 foto per paket.", false);
-      input.value = "";
-      return;
-    }
-    const picked = files.slice(0, room);
-    if (files.length > room) toast(`Maksimal 5 foto per paket \u2014 hanya ${room} foto yang ditambahkan.`, false);
-    for (const file of picked) {
-      try {
-        clusterGallery.push(await processImage(file));
-      } catch (err) {
-        toast(err?.message || "Foto tidak valid.", false);
-      }
+    if (room <= 0) { toast("Maksimal 5 foto per paket.", false); input.value = ""; return; }
+    for (const file of files.slice(0, room)) {
+      try { clusterGallery.push(await processImage(file)); } catch (err) { toast(err?.message || "Foto tidak valid.", false); }
     }
     renderClusterGallery();
     input.value = "";
@@ -881,13 +1383,8 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
   document.getElementById("cl-image-add-url")?.addEventListener("click", () => {
     const urlInput = document.getElementById("cl-image-url");
     const url = (urlInput?.value || "").trim();
-    if (!url) return;
-    if (clusterGallery.length >= CL_MAX_GALLERY) {
-      toast("Maksimal 5 foto per paket.", false);
-      return;
-    }
-    if (!/^https?:\/\//i.test(url)) {
-      toast("URL gambar tidak valid. Gunakan URL http/https.", false);
+    if (!url || clusterGallery.length >= CL_MAX_GALLERY || !/^https?:\/\//i.test(url)) {
+      toast("URL gambar tidak valid atau melebihi batas 5 foto.", false);
       return;
     }
     clusterGallery.push(url);
@@ -931,13 +1428,9 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
     clusterModal?.classList.remove("flex");
   }
   document.getElementById("cluster-add-btn")?.addEventListener("click", () => openClusterModal());
-  document.querySelectorAll("[data-cluster-edit]").forEach((btn) => {
-    btn.addEventListener("click", () => openClusterModal(btn.getAttribute("data-cluster-edit") || ""));
-  });
+  document.querySelectorAll("[data-cluster-edit]").forEach((btn) => btn.addEventListener("click", () => openClusterModal(btn.getAttribute("data-cluster-edit") || "")));
   document.querySelectorAll("[data-close-cluster-modal]").forEach((btn) => btn.addEventListener("click", closeClusterModal));
-  clusterModal?.addEventListener("click", (e) => {
-    if (e.target === clusterModal) closeClusterModal();
-  });
+  clusterModal?.addEventListener("click", (e) => { if (e.target === clusterModal) closeClusterModal(); });
   clusterForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById("cluster-submit");
@@ -956,59 +1449,138 @@ const selectCls = 'rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 tex
       facilities: String(fd.get("facilitiesText") || ""),
       isActive: fd.get("isActive") === "on"
     };
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Menyimpan\u2026";
-    }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Menyimpan\u2026"; }
     try {
       const url = editingId ? "/api/admin/cluster-packages/update" : "/api/admin/cluster-packages/create";
-      const body = editingId ? { id: editingId, ...payload } : payload;
-      const res = await fetch(url, { method: editingId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || "Gagal menyimpan paket cluster.");
-      sessionStorage.setItem("admin-toast", editingId ? "Paket cluster diperbarui \u2014 langsung tampil di /investasi." : "Paket cluster baru dibuat \u2014 langsung tampil di /investasi.");
+      await patchJson(url, editingId ? { id: editingId, ...payload } : payload, editingId ? "PATCH" : "POST");
+      sessionStorage.setItem("admin-toast", editingId ? "Paket cluster diperbarui." : "Paket cluster baru dibuat.");
       window.location.reload();
     } catch (err) {
       setFormMsg(clusterMsg, err?.message || "Gagal menyimpan paket cluster.", false);
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Simpan Paket";
-      }
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Simpan Paket"; }
     }
   });
   document.querySelectorAll("[data-cluster-toggle]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (btn.disabled) return;
       const nextOn = btn.dataset.on !== "true";
       const name = btn.dataset.name || "paket ini";
-      const ok = await askConfirm(
-        nextOn ? "Aktifkan paket di /investasi?" : "Nonaktifkan paket di /investasi?",
-        `${name} akan ${nextOn ? "tampil kembali" : "disembunyikan"} di kalkulator ROI dan formulir brosur /investasi.`
-      );
+      const ok = await askConfirm(nextOn ? "Aktifkan paket di /investasi?" : "Nonaktifkan paket di /investasi?", `${name} akan ${nextOn ? "ditampilkan" : "disembunyikan"} di /investasi.`);
       if (!ok) return;
-      btn.disabled = true;
       try {
         await patchJson("/api/admin/cluster-packages/update", { id: btn.dataset.id, isActive: nextOn });
-        btn.dataset.on = String(nextOn);
-        btn.setAttribute("aria-pressed", String(nextOn));
-        btn.textContent = nextOn ? "Nonaktifkan" : "Aktifkan";
-        btn.className = `btn btn-sm ${nextOn ? "bg-stone-200 text-stone-700 hover:bg-stone-300" : "bg-emerald-600 text-white hover:bg-emerald-700"}`;
-        const statusCell = btn.closest("tr")?.querySelector("span");
-        if (statusCell) {
-          statusCell.className = `inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${nextOn ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"}`;
-          statusCell.textContent = nextOn ? "Aktif" : "Nonaktif";
-        }
-        toast(`Paket ${name} ${nextOn ? "diaktifkan" : "dinonaktifkan"} di /investasi.`);
+        sessionStorage.setItem("admin-toast", `Paket ${name} ${nextOn ? "diaktifkan" : "dinonaktifkan"}.`);
+        window.location.reload();
       } catch (err) {
-        toast(err?.message || "Gagal menyimpan perubahan. Silakan coba lagi.", false);
-      } finally {
-        btn.disabled = false;
+        toast(err?.message || "Gagal memperbarui paket.", false);
       }
     });
   });
+
+  // Promo Bulanan CRUD
+  const promoModal = document.getElementById("promo-modal");
+  const promoForm = document.getElementById("promo-form");
+  const promoMsg = document.getElementById("promo-msg");
+  const promoTitleEl = document.getElementById("promo-modal-title");
+  function openPromoModal(promoId) {
+    if (!promoForm) return;
+    promoForm.reset();
+    promoMsg?.classList.add("hidden");
+    const activeBox = promoForm.querySelector('[name="isActive"]');
+    if (activeBox) activeBox.checked = true;
+    if (promoId) {
+      const p = promoEditData.find((item) => item.id === promoId);
+      if (!p) return;
+      promoForm.querySelector('[name="id"]').value = p.id;
+      promoForm.querySelector('[name="title"]').value = p.title;
+      promoForm.querySelector('[name="subtitle"]').value = p.subtitle;
+      promoForm.querySelector('[name="badgeText"]').value = p.badgeText;
+      promoForm.querySelector('[name="clusterSlug"]').value = p.clusterSlug;
+      promoForm.querySelector('[name="startDate"]').value = p.startDate;
+      promoForm.querySelector('[name="endDate"]').value = p.endDate;
+      promoForm.querySelector('[name="imageUrl"]').value = p.imageUrl;
+      promoForm.querySelector('[name="ctaLabel"]').value = p.ctaLabel;
+      promoForm.querySelector('[name="ctaUrl"]').value = p.ctaUrl;
+      if (activeBox) activeBox.checked = p.isActive;
+      if (promoTitleEl) promoTitleEl.textContent = `Edit Promo: ${p.title}`;
+    } else {
+      promoForm.querySelector('[name="id"]').value = "";
+      if (promoTitleEl) promoTitleEl.textContent = "Tambah Promo Bulanan";
+    }
+    promoModal?.classList.remove("hidden");
+    promoModal?.classList.add("flex");
+  }
+  function closePromoModal() {
+    promoModal?.classList.add("hidden");
+    promoModal?.classList.remove("flex");
+  }
+  document.getElementById("promo-add-btn")?.addEventListener("click", () => openPromoModal());
+  document.querySelectorAll("[data-promo-edit]").forEach((btn) => btn.addEventListener("click", () => openPromoModal(btn.getAttribute("data-promo-edit") || "")));
+  document.querySelectorAll("[data-close-promo-modal]").forEach((btn) => btn.addEventListener("click", closePromoModal));
+  promoModal?.addEventListener("click", (e) => { if (e.target === promoModal) closePromoModal(); });
+  promoForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById("promo-submit");
+    const fd = new FormData(promoForm);
+    const id = String(fd.get("id") || "");
+    const payload = {
+      id: id || undefined,
+      title: String(fd.get("title") || ""),
+      subtitle: String(fd.get("subtitle") || ""),
+      badgeText: String(fd.get("badgeText") || ""),
+      clusterSlug: String(fd.get("clusterSlug") || ""),
+      startDate: String(fd.get("startDate") || ""),
+      endDate: String(fd.get("endDate") || ""),
+      imageUrl: String(fd.get("imageUrl") || ""),
+      ctaLabel: String(fd.get("ctaLabel") || ""),
+      ctaUrl: String(fd.get("ctaUrl") || ""),
+      isActive: fd.get("isActive") === "on"
+    };
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Menyimpan\u2026"; }
+    try {
+      await patchJson(id ? "/api/admin/promos/update" : "/api/admin/promos/create", payload, id ? "PATCH" : "POST");
+      sessionStorage.setItem("admin-toast", id ? "Promo bulanan diperbarui." : "Promo bulanan baru dibuat.");
+      window.location.hash = "#promo-bulanan";
+      window.location.reload();
+    } catch (err) {
+      setFormMsg(promoMsg, err?.message || "Gagal menyimpan promo.", false);
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Simpan Promo"; }
+    }
+  });
+  document.querySelectorAll("[data-promo-toggle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-promo-toggle");
+      const nextOn = btn.dataset.on !== "true";
+      try {
+        await patchJson("/api/admin/promos/update", { id, isActive: nextOn });
+        sessionStorage.setItem("admin-toast", nextOn ? "Promo diaktifkan." : "Promo dinonaktifkan.");
+        window.location.hash = "#promo-bulanan";
+        window.location.reload();
+      } catch (err) {
+        toast(err?.message || "Gagal mengubah status promo.", false);
+      }
+    });
+  });
+  document.querySelectorAll("[data-promo-delete]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-promo-delete");
+      const name = btn.getAttribute("data-name") || "promo ini";
+      const ok = await askConfirm("Hapus promo?", `Banner "${name}" akan dihapus permanen.`);
+      if (!ok) return;
+      try {
+        await patchJson("/api/admin/promos/delete", { id }, "DELETE");
+        sessionStorage.setItem("admin-toast", `Promo "${name}" dihapus.`);
+        window.location.hash = "#promo-bulanan";
+        window.location.reload();
+      } catch (err) {
+        toast(err?.message || "Gagal menghapus promo.", false);
+      }
+    });
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (clusterModal && !clusterModal.classList.contains("hidden")) closeClusterModal();
+    if (promoModal && !promoModal.classList.contains("hidden")) closePromoModal();
+    else if (clusterModal && !clusterModal.classList.contains("hidden")) closeClusterModal();
     else if (propModal && !propModal.classList.contains("hidden")) closePropModal();
   });
 </script>

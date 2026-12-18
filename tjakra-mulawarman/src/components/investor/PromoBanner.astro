@@ -1,0 +1,67 @@
+---
+export interface PromoBannerItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  badgeText: string | null;
+  imageUrl: string | null;
+  clusterSlug: string | null;
+  ctaLabel: string | null;
+  ctaUrl: string | null;
+  startDate: Date;
+  endDate: Date;
+}
+
+interface Props {
+  promos: PromoBannerItem[];
+}
+
+const { promos } = Astro.props;
+
+const formatDate = (d: Date) =>
+  new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+---
+
+{
+  promos.length > 0 && (
+    <section class="border-b border-sand bg-gradient-to-r from-[#0F3D2E] via-[#165B45] to-[#0F3D2E] py-6 text-white sm:py-8" aria-label="Promo Bulanan The Tjakra">
+      <div class="mx-auto max-w-6xl space-y-4 px-4 sm:px-6 lg:px-8">
+        {promos.map((promo) => (
+          <div class="relative overflow-hidden rounded-3xl border border-gold/40 bg-ink/35 p-5 shadow-lux backdrop-blur sm:p-6">
+            <div class="grid items-center gap-5 md:grid-cols-[1fr_auto]">
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                {promo.imageUrl && (
+                  <img
+                    src={promo.imageUrl}
+                    alt={promo.title}
+                    loading="lazy"
+                    class="h-24 w-full shrink-0 rounded-2xl object-cover ring-1 ring-white/20 sm:h-24 sm:w-36"
+                  />
+                )}
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="rounded-full bg-gold px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                      {promo.badgeText || 'Promo Bulan Ini'}
+                    </span>
+                    <span class="text-[11px] font-semibold text-gold-light">
+                      Berlaku {formatDate(promo.startDate)} – {formatDate(promo.endDate)}
+                    </span>
+                  </div>
+                  <h2 class="mt-2 font-display text-xl font-semibold text-white sm:text-2xl">{promo.title}</h2>
+                  {promo.subtitle && (
+                    <p class="mt-1 max-w-2xl text-xs leading-relaxed text-stone-200 sm:text-sm">{promo.subtitle}</p>
+                  )}
+                </div>
+              </div>
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <a href={promo.ctaUrl || '#request-brosur'} class="btn btn-gold btn-lg w-full sm:w-auto">
+                  {promo.ctaLabel || 'Klaim Promo Sekarang'} →
+                </a>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}

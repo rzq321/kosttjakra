@@ -16,7 +16,7 @@ const TENANT_FAQ = [
   },
   {
     q: 'Apa saja syarat dan ketentuan bagi calon penghuni?',
-    a: 'Calon penghuni berusia minimal 17 tahun (mahasiswa atau karyawan), membawa identitas diri (KTP/KTM), dan menyetujui tata tertib kawasan. Detail peraturan per kamar tersedia pada halaman detail properti di /sewa.',
+    a: 'Calon penghuni berusia minimal 17 tahun (mahasiswa atau karyawan), membawa identitas diri (KTP/KTM), dan menyetujui tata tertib kawasan. Detail peraturan per kamar tersedia pada halaman detail properti di /kost.',
   },
   {
     q: 'Berapa biaya yang harus dibayar saat reservasi?',
@@ -46,16 +46,29 @@ const INVESTOR_FAQ = [
     a: 'Bisa. Isi formulir "Minta Brosur & Jadwalkan Survei" — tim sales akan mengirimkan brosur lengkap dan mengonfirmasi jadwal survei lokasi via WhatsApp Anda.',
   },
   {
-    q: 'Apa bedanya halaman /investasi dengan /sewa?',
-    a: '/investasi khusus penjualan unit cluster bagi investor. Pencarian dan penyewaan kamar satuan harian/bulanan/tahunan untuk mahasiswa dan karyawan ada di /sewa (The Tjakra Mulawarman).',
+    q: 'Apa bedanya halaman /investasi dengan /kost?',
+    a: '/investasi khusus penjualan unit cluster bagi investor. Pencarian dan penyewaan kamar satuan harian/bulanan/tahunan untuk mahasiswa dan karyawan ada di /kost (The Tjakra Mulawarman).',
   },
 ];
 
 const items = variant === 'investor' ? INVESTOR_FAQ : TENANT_FAQ;
 const sectionId = variant === 'investor' ? 'faq-investor' : 'faq';
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: items.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+  })),
+};
 ---
 
 <section id={sectionId} class="scroll-mt-24 bg-white py-8 sm:py-12">
+  <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
   <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
     <div class="grid gap-10 lg:grid-cols-12">
       <div class="lg:col-span-4" data-reveal>

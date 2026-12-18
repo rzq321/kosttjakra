@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../../../lib/prisma';
 import { createSessionToken, setAdminCookie } from '../../../lib/auth';
 
-export const POST: APIRoute = async ({ request, cookies, redirect }) => {
+export const POST: APIRoute = async ({ request, cookies, redirect, url }) => {
   try {
     const formData = await request.formData();
     const email = String(formData.get('email') || '').trim().toLowerCase();
@@ -19,8 +19,12 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       return redirect('/admin/login?error=1');
     }
 
-    const token = createSessionToken(user.id, user.email);
-    setAdminCookie(cookies, token);
+    if (user.role === 'TENANT' || user.role === 'OWNER_MITRA') {
+      return redirect('/admin/login?error=forbidden');
+    }
+
+    const token = createSessionToken(user.id, user.email, user.role, user.name);
+    setAdminCookie(cookies, token, url.protocol === 'https:' || process.env.NODE_ENV === 'production');
 
     return redirect('/admin');
   } catch (err) {

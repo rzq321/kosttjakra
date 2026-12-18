@@ -1,0 +1,169 @@
+---
+const inputCls = 'field-input';
+const labelCls = 'form-label';
+---
+
+<div
+  id="mitra-modal"
+  class="fixed inset-0 z-[75] hidden items-center justify-center bg-ink/65 p-4 backdrop-blur-sm"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="mitra-modal-title"
+>
+  <div class="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-lux sm:p-8">
+    <div class="flex items-start justify-between gap-4 border-b border-sand pb-4">
+      <div>
+        <p class="eyebrow text-gold-dark">Kemitraan Pemilik Kost</p>
+        <h2 id="mitra-modal-title" class="mt-1 font-display text-xl font-semibold text-ink sm:text-2xl">
+          Titip Listing Kost Mitra The Tjakra
+        </h2>
+        <p class="mt-1 text-xs leading-relaxed text-stone-500">
+          Daftarkan properti kost Anda di area Tembalang / Banyumanik / Semarang. Listing berstatus <strong>Pending</strong> hingga diverifikasi &amp; disetujui oleh admin.
+        </p>
+      </div>
+      <button
+        type="button"
+        data-close-mitra-modal
+        aria-label="Tutup form mitra"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl text-stone-400 transition hover:bg-cream hover:text-ink"
+      >
+        &times;
+      </button>
+    </div>
+
+    <form id="mitra-listing-form" class="mt-5 grid gap-3.5 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label class={labelCls} for="mitra-name">Nama Properti Kost *</label>
+        <input id="mitra-name" name="name" required placeholder="Contoh: Kost Eksklusif Melati Tembalang" class={inputCls} />
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-owner">Nama Pemilik / Pengelola *</label>
+        <input id="mitra-owner" name="ownerName" required placeholder="Nama lengkap pemilik" class={inputCls} />
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-wa">Nomor WhatsApp Pemilik *</label>
+        <input id="mitra-wa" name="ownerWhatsapp" type="tel" required placeholder="0812xxxxxxxx" class={inputCls} />
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-cat">Tipe Kost *</label>
+        <select id="mitra-cat" name="kostCategory" class={inputCls}>
+          <option value="PUTRI">Khusus Putri</option>
+          <option value="PUTRA">Khusus Putra</option>
+          <option value="CAMPUR">Campur</option>
+        </select>
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-district">Kecamatan / Area *</label>
+        <input id="mitra-district" name="district" required value="Tembalang" placeholder="Tembalang" class={inputCls} />
+      </div>
+      <div class="sm:col-span-2">
+        <label class={labelCls} for="mitra-address">Alamat Lengkap Properti *</label>
+        <input id="mitra-address" name="address" required placeholder="Jl. Mulawarman Selatan No. ..." class={inputCls} />
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-price">Harga Sewa / Bulan (Rp) *</label>
+        <input id="mitra-price" name="priceMonthly" type="number" min="300000" step="50000" required placeholder="1500000" class={inputCls} />
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-rooms">Jumlah Kamar Tersedia *</label>
+        <input id="mitra-rooms" name="availableRooms" type="number" min="1" max="50" required value="4" class={inputCls} />
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-dist">Jarak ke Kampus UNDIP (km)</label>
+        <input id="mitra-dist" name="distanceToCampusKm" type="number" min="0" step="0.1" placeholder="1.2" class={inputCls} />
+      </div>
+      <div>
+        <label class={labelCls} for="mitra-fac">Fasilitas Utama (pisahkan koma)</label>
+        <input id="mitra-fac" name="generalFacilities" placeholder="AC, WiFi, KM Dalam, Parkir" class={inputCls} />
+      </div>
+      <div class="sm:col-span-2">
+        <label class={labelCls} for="mitra-desc">Deskripsi Singkat &amp; Peraturan Kost</label>
+        <textarea id="mitra-desc" name="description" rows="3" placeholder="Jelaskan keunggulan lokasi, jam malam, dan fasilitas kamar…" class={inputCls}></textarea>
+      </div>
+
+      <p id="mitra-form-msg" class="hidden rounded-xl p-3 text-sm font-medium sm:col-span-2" role="status"></p>
+
+      <div class="flex flex-col-reverse gap-2 pt-2 sm:col-span-2 sm:flex-row sm:justify-end">
+        <button type="button" data-close-mitra-modal class="btn btn-outline btn-lg sm:w-auto">Batal</button>
+        <button type="submit" id="mitra-submit-btn" class="btn btn-gold btn-lg sm:w-auto">
+          Kirim Pengajuan Listing Mitra
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const modal = document.getElementById('mitra-modal');
+  const form = document.getElementById('mitra-listing-form') as HTMLFormElement | null;
+  const msgEl = document.getElementById('mitra-form-msg');
+  const submitBtn = document.getElementById('mitra-submit-btn') as HTMLButtonElement | null;
+
+  function openMitraModal() {
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeMitraModal() {
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+    document.body.style.overflow = '';
+  }
+
+  document.querySelectorAll('[data-open-mitra-modal]').forEach((btn) => {
+    btn.addEventListener('click', openMitraModal);
+  });
+  document.querySelectorAll('[data-close-mitra-modal]').forEach((btn) => {
+    btn.addEventListener('click', closeMitraModal);
+  });
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeMitraModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) closeMitraModal();
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Mengirim Pengajuan…';
+    }
+    if (msgEl) {
+      msgEl.className = 'rounded-xl border border-sand bg-cream p-3 text-sm font-medium text-stone-700 sm:col-span-2';
+      msgEl.textContent = 'Menyimpan pengajuan listing mitra…';
+      msgEl.classList.remove('hidden');
+    }
+
+    const fd = new FormData(form);
+    const payload = Object.fromEntries(fd.entries());
+
+    try {
+      const res = await fetch('/api/mitra/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal mengirim pengajuan listing mitra.');
+      }
+      if (msgEl) {
+        msgEl.className = 'rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800 sm:col-span-2';
+        msgEl.textContent =
+          'Terima kasih! Pengajuan listing mitra Anda berstatus Pending dan akan diverifikasi admin sebelum tampil di katalog /kost.';
+      }
+      form.reset();
+    } catch (err: any) {
+      if (msgEl) {
+        msgEl.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700 sm:col-span-2';
+        msgEl.textContent = err?.message || 'Terjadi kesalahan saat mengirim pengajuan.';
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Kirim Pengajuan Listing Mitra';
+      }
+    }
+  });
+</script>

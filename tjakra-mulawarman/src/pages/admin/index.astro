@@ -129,9 +129,11 @@ const BOOKING_PILL_CLASSES: Record<string, string> = {
 const QUICK_LINKS = [
   { href: '/admin/kamar', title: 'Kelola Kamar', desc: 'Ubah status & tambah kamar kost baru', meta: `${availableRooms} kamar tersedia dari ${totalRooms}` },
   { href: '/admin/reservasi', title: 'Reservasi', desc: 'Approve DP, check-in, dan batalkan reservasi', meta: `${pendingCount} reservasi langsung menunggu verifikasi`, highlight: pendingCount > 0 },
-  { href: '/admin/marketplace#booking-sewa', title: 'Booking Sewa Marketplace', desc: 'Pengajuan sewa dari /sewa (The Tjakra Mulawarman)', meta: `${pendingSewaBookings} pengajuan menunggu verifikasi`, highlight: pendingSewaBookings > 0 },
+  { href: '/admin/marketplace#booking-sewa', title: 'Booking Sewa Marketplace', desc: 'Pengajuan sewa dari /kost (The Tjakra Mulawarman & Mitra)', meta: `${pendingSewaBookings} pengajuan menunggu verifikasi`, highlight: pendingSewaBookings > 0 },
   { href: '/admin/marketplace#investor-leads', title: 'Investor Leads', desc: 'Pendaftar brosur & survei dari halaman /investasi', meta: `${newInvestorLeads} lead baru belum ditindaklanjuti`, highlight: newInvestorLeads > 0 },
-  { href: '/admin/marketplace#properti', title: 'Marketplace Sewa', desc: 'Verifikasi dan terbitkan properti di /sewa', meta: `${unverifiedProperties} properti menunggu verifikasi`, highlight: unverifiedProperties > 0 },
+  { href: '/admin/marketplace#properti', title: 'Marketplace Sewa & Mitra', desc: 'Verifikasi, approve/reject listing mitra, dan terbitkan di /kost', meta: `${unverifiedProperties} properti menunggu verifikasi`, highlight: unverifiedProperties > 0 },
+  { href: '/admin/marketplace#siteplan', title: 'Siteplan & Promo Cluster', desc: 'Kelola status kavling unit cluster dan banner promo bulanan', meta: 'Sinkron ke /investasi/[cluster]', highlight: false },
+  { href: '/admin/blog', title: 'Blog & Kontrol SEO', desc: 'CRUD artikel edukasi, slug URL, dan Meta Title/Description', meta: 'Terbit di /blog/*', highlight: false },
   { href: '/admin/survei', title: 'Jadwal Survei', desc: 'Permintaan survei lokasi dari website', meta: `${uncontactedVisits} belum dihubungi dari ${totalVisits} permintaan`, highlight: uncontactedVisits > 0 },
   { href: '/admin/perawatan', title: 'Perawatan', desc: 'Tiket perawatan kamar dari penghuni', meta: `${openTickets} belum selesai dari ${totalTickets} tiket`, highlight: openTickets > 0 },
 ];
@@ -198,7 +200,7 @@ const QUICK_LINKS = [
           </div>
           <p class="mt-3 font-display text-[26px] font-semibold leading-tight text-ink">{formatIDR(activeRevenue + sewaRevenue)}</p>
           <p class="mt-2.5 text-xs leading-relaxed text-stone-500">
-            Langsung {formatIDR(activeRevenue)} · Marketplace /sewa {formatIDR(sewaRevenue)}
+            Langsung {formatIDR(activeRevenue)} · Marketplace /kost {formatIDR(sewaRevenue)}
           </p>
         </div>
       </div>

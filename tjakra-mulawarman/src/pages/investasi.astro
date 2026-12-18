@@ -5,6 +5,7 @@ import LocationMap from '../components/LocationMap.astro';
 import ClusterShowcase from '../components/investor/ClusterShowcase.astro';
 import RoiCalculator from '../components/investor/RoiCalculator.astro';
 import InvestorLeadForm from '../components/investor/InvestorLeadForm.astro';
+import PromoBanner, { type PromoBannerItem } from '../components/investor/PromoBanner.astro';
 import FaqSection from '../components/public/FaqSection.astro';
 import { prisma } from '../lib/prisma';
 import { CLUSTERS } from '../lib/clusters';
@@ -40,20 +41,77 @@ const heroDpPercentage = investorPackages[0]?.dpPercentage ?? 20;
 const heroRoomsLabel = investorPackages.length
   ? [...new Set(investorPackages.map((p) => p.totalRooms))].join(' & ')
   : '12 & 20';
+
+let activePromos: PromoBannerItem[] = [];
+try {
+  const now = new Date();
+  const promos = await prisma.monthlyPromo.findMany({
+    where: {
+      isActive: true,
+      startDate: { lte: now },
+      endDate: { gte: now },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  activePromos = promos.map((p) => ({
+    id: p.id,
+    title: p.title,
+    subtitle: p.subtitle,
+    badgeText: p.badgeText,
+    imageUrl: p.imageUrl,
+    clusterSlug: p.clusterSlug,
+    ctaLabel: p.ctaLabel,
+    ctaUrl: p.ctaUrl,
+    startDate: p.startDate,
+    endDate: p.endDate,
+  }));
+} catch {
+  activePromos = [];
+}
+
 const INVESTOR_WA = normalizeWaNumber(ADMIN_WHATSAPP);
 const waMsg = encodeURIComponent(
   `Halo The Tjakra, saya tertarik investasi cluster The Tjakra Kost Residence (${heroRoomsLabel} kamar). Mohon info brosur, harga, dan skema KPR DP ${heroDpPercentage}%. Terima kasih.`
 );
+const pageUrl = new URL('/investasi', Astro.site ?? Astro.url.origin).toString();
+const homeUrl = new URL('/', Astro.site ?? Astro.url.origin).toString();
+const investJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'RealEstateListing',
+    name: 'Investasi Cluster Kos The Tjakra Semarang',
+    description:
+      'Penjualan unit cluster investasi kos The Tjakra Mulawarman, Kost Residence, dan Town House di Tembalang, Semarang.',
+    url: pageUrl,
+    offers: investorPackages.map((p) => ({
+      '@type': 'Offer',
+      name: p.title,
+      priceCurrency: 'IDR',
+      price: p.finalPrice,
+      availability: 'https://schema.org/InStock',
+      url: pageUrl,
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: homeUrl },
+      { '@type': 'ListItem', position: 2, name: 'Investasi Cluster', item: pageUrl },
+    ],
+  },
+];
 ---
 
 <MainLayout
   title="Investasi Cluster Kos The Tjakra Kost Residence — Simulasi ROI 12 & 20 Kamar"
   description="Penjualan cluster investasi kos The Tjakra Kost Residence di Tembalang, Semarang: paket 12 & 20 kamar all-in, promo hemat Rp400 juta, DP 20% KPR, simulasi passive income, dan jadwal survei lokasi."
+  jsonLd={investJsonLd}
 >
   <Navbar variant="investor" />
 
   <!-- HERO INVESTOR -->
-  <section class="relative overflow-hidden bg-ink text-white">
+  <section class="relative min-h-[72dvh] overflow-hidden bg-pine text-white">
     <img
       src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=2400&auto=format&fit=crop"
       alt="Kawasan cluster The Tjakra Kost Residence di Tembalang, Semarang"
@@ -106,21 +164,22 @@ const waMsg = encodeURIComponent(
         <p class="mt-8 text-[13px] leading-relaxed text-white/60">
           Halaman ini khusus <strong class="text-white/85">investor cluster</strong>. Mencari kamar untuk ditinggali?
           Pemasaran kamar kost ada di halaman terpisah
-          <a href="/sewa" class="font-semibold text-gold-light underline decoration-gold underline-offset-4">/sewa</a>
+          <a href="/kost" class="font-semibold text-gold-light underline decoration-gold underline-offset-4">/kost</a>
           (The Tjakra Mulawarman).
         </p>
       </div>
     </div>
   </section>
 
-  <ClusterShowcase clusters={CLUSTERS.map((c) => ({ name: c.name, address: c.address }))} waNumber={INVESTOR_WA} packages={investorPackages} />
+  <PromoBanner promos={activePromos} />
+  <ClusterShowcase clusters={CLUSTERS.map((c) => ({ slug: c.slug, name: c.name, address: c.address }))} waNumber={INVESTOR_WA} packages={investorPackages} />
   <RoiCalculator packages={investorPackages} waNumber={INVESTOR_WA} />
-  <InvestorLeadForm packages={investorPackages} />
+  <InvestorLeadForm packages={investorPackages} source="investasi-utama" />
   <LocationMap variant="investor" ctaHref="#request-brosur" ctaLabel="Minta Brosur & Jadwalkan Survei →" />
   <FaqSection variant="investor" />
 
   <!-- FOOTER INVESTOR -->
-  <footer class="bg-ink text-stone-300">
+  <footer class="bg-pine text-stone-200">
     <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <div class="flex flex-col justify-between gap-8 md:flex-row md:items-start">
         <div class="max-w-md">
@@ -155,7 +214,7 @@ const waMsg = encodeURIComponent(
           <p class="mt-4 max-w-xs text-sm leading-relaxed text-stone-400">
             Ingin menyewa kamar satuan di The Tjakra Mulawarman atau The Tjakra Town House?
           </p>
-          <a href="/sewa" class="mt-3 inline-block text-sm font-bold text-gold-light underline decoration-gold underline-offset-4">
+          <a href="/kost" class="mt-3 inline-block text-sm font-bold text-gold-light underline decoration-gold underline-offset-4">
             Buka Halaman Sewa Kos →
           </a>
         </div>

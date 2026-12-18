@@ -10,14 +10,20 @@ export default {
       colors: {
         ink: '#101216',
         pine: {
-          DEFAULT: '#171C22',
-          800: '#212933',
-          700: '#2E3742',
+          DEFAULT: '#0F3D2E',
+          800: '#165B45',
+          700: '#1F7358',
+          900: '#0B2D22',
+        },
+        tjakra: {
+          emerald: '#0F3D2E',
+          forest: '#165B45',
+          gold: '#C5A059',
         },
         gold: {
-          DEFAULT: '#AC8650',
-          light: '#C9AB71',
-          dark: '#7D5E33',
+          DEFAULT: '#C5A059',
+          light: '#D8BA7C',
+          dark: '#8F6F31',
         },
         ivory: '#FAF8F2',
         cream: '#F1EDE2',

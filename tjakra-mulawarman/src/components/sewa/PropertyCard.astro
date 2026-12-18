@@ -33,7 +33,7 @@ const CATEGORY_LABEL: Record<string, string> = { PUTRA: 'Putra', PUTRI: 'Putri',
 ---
 
 <a
-  href={`/sewa/${property.slug}`}
+  href={`/kost/${property.slug}`}
   class="group flex flex-col overflow-hidden rounded-3xl border border-sand bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-lux"
 >
   <div class="relative h-32 bg-pine">
@@ -55,7 +55,7 @@ const CATEGORY_LABEL: Record<string, string> = { PUTRA: 'Putra', PUTRI: 'Putri',
           property.sourceType === 'INTERNAL_TJAKRA' ? (
             <span class="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-ink">The Tjakra Mulawarman</span>
           ) : (
-            <span class="rounded-full bg-ink/85 px-2 py-0.5 text-[10px] font-bold text-white">Terverifikasi</span>
+            <span class="rounded-full bg-pine px-2 py-0.5 text-[10px] font-bold text-white">Mitra Terverifikasi</span>
           )
         }
       </div>

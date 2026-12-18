@@ -52,7 +52,7 @@ export const POST: APIRoute = async ({ request }) => {
           institutionOrCompany: institutionOrCompany ? String(institutionOrCompany) : null,
           checkInDate: new Date(checkInDate),
           durationMonths: months,
-          totalAmount: BigInt(totalAmount),
+          totalAmount: Math.round(totalAmount),
           bookingStatus: 'PENDING',
           notes: notes ? String(notes) : null,
         },

@@ -1,0 +1,369 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import AdminShell from '../../components/AdminShell.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
+import { prisma } from '../../lib/prisma';
+import { formatDateID } from '../../lib/format';
+
+export const prerender = false;
+
+let articles: Awaited<ReturnType<typeof prisma.article.findMany>> = [];
+let dbError: string | null = null;
+
+try {
+  articles = await prisma.article.findMany({
+    orderBy: [{ createdAt: 'desc' }],
+  });
+} catch (err: any) {
+  console.error('[Prisma Error on /admin/blog]:', err?.message || err);
+  dbError = 'Tabel artikel belum tersedia atau database gagal terhubung. Jalankan migrasi terbaru.';
+}
+
+const articleEditData = articles.map((a) => ({
+  id: a.id,
+  slug: a.slug,
+  title: a.title,
+  excerpt: a.excerpt ?? '',
+  content_md: a.content_md,
+  thumbnail_url: a.thumbnail_url ?? '',
+  category: a.category,
+  seo_title: a.seo_title ?? '',
+  seo_desc: a.seo_desc ?? '',
+  is_published: a.is_published,
+}));
+---
+
+<MainLayout title="Blog & SEO — Panel Pengelola The Tjakra">
+  <AdminShell>
+    {
+      dbError && (
+        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm font-medium text-amber-800">
+          ⚠️ {dbError}
+        </div>
+      )
+    }
+
+    <section>
+      <PageHeader
+        eyebrow="Kontrol SEO & Blog"
+        title="Artikel edukasi & meta SEO"
+        description="Kelola artikel blog (/blog/*) sekaligus atur slug URL, Meta Title, dan Meta Description untuk optimasi mesin pencari."
+      >
+        <button type="button" id="blog-add-btn" class="btn btn-gold min-h-[44px] px-5">
+          + Tulis Artikel Baru
+        </button>
+      </PageHeader>
+
+      <!-- Mobile Card List (Sentuh >= 44px) -->
+      <div class="mt-6 space-y-3 md:hidden">
+        {articles.length === 0 && (
+          <div class="rounded-2xl border border-sand bg-white p-8 text-center text-sm text-stone-500 shadow-card">
+            Belum ada artikel blog. Ketuk “+ Tulis Artikel Baru” untuk membuat artikel pertama.
+          </div>
+        )}
+        {articles.map((a) => (
+          <article class="rounded-2xl border border-sand bg-white p-4 shadow-card">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gold-dark">{a.category}</span>
+                <h2 class="mt-0.5 font-display text-base font-semibold text-ink">{a.title}</h2>
+                <p class="mt-1 truncate font-mono text-[11px] text-stone-500">/blog/{a.slug}</p>
+              </div>
+              <span
+                class:list={[
+                  'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold',
+                  a.is_published ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600',
+                ]}
+              >
+                {a.is_published ? 'Terbit' : 'Draft'}
+              </span>
+            </div>
+            <p class="mt-2 text-xs text-stone-500">
+              SEO Title: <span class="font-medium text-ink">{a.seo_title || 'Mengikuti judul artikel'}</span>
+            </p>
+            <div class="mt-4 grid grid-cols-3 gap-2">
+              <button type="button" data-blog-edit={a.id} class="btn btn-outline min-h-[44px] w-full">Edit</button>
+              <button
+                type="button"
+                data-blog-toggle={a.id}
+                data-published={String(a.is_published)}
+                class:list={[
+                  'btn min-h-[44px] w-full',
+                  a.is_published ? 'bg-stone-200 text-stone-800' : 'bg-emerald-600 text-white',
+                ]}
+              >
+                {a.is_published ? 'Draft' : 'Terbitkan'}
+              </button>
+              <button type="button" data-blog-delete={a.id} data-title={a.title} class="btn min-h-[44px] w-full bg-red-50 text-red-700 hover:bg-red-100">
+                Hapus
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="mt-6 hidden overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm md:block">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[760px]">
+            <thead class="border-b border-stone-100 bg-stone-50">
+              <tr>
+                <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">Artikel &amp; Slug</th>
+                <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">Meta SEO</th>
+                <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">Status</th>
+                <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              {articles.map((a) => (
+                <tr>
+                  <td class="px-4 py-3 text-sm">
+                    <p class="font-bold text-ink">{a.title}</p>
+                    <p class="font-mono text-xs text-stone-400">/blog/{a.slug} · {a.category} · {formatDateID(a.published_at || a.createdAt)}</p>
+                  </td>
+                  <td class="px-4 py-3 text-xs text-stone-600">
+                    <p class="font-semibold text-ink">{a.seo_title || '— (Otomatis)'}</p>
+                    <p class="line-clamp-1 text-stone-400">{a.seo_desc || 'Belum ada meta description khusus'}</p>
+                  </td>
+                  <td class="px-4 py-3">
+                    <span
+                      class:list={[
+                        'inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold',
+                        a.is_published ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600',
+                      ]}
+                    >
+                      {a.is_published ? 'Terbit' : 'Draft'}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="flex flex-wrap gap-1.5">
+                      <a href={`/blog/${a.slug}`} target="_blank" rel="noopener" class="btn btn-outline btn-sm">Lihat</a>
+                      <button type="button" data-blog-edit={a.id} class="btn btn-outline btn-sm">Edit</button>
+                      <button
+                        type="button"
+                        data-blog-toggle={a.id}
+                        data-published={String(a.is_published)}
+                        class:list={[
+                          'btn btn-sm',
+                          a.is_published ? 'bg-stone-200 text-stone-800' : 'bg-emerald-600 text-white',
+                        ]}
+                      >
+                        {a.is_published ? 'Jadikan Draft' : 'Terbitkan'}
+                      </button>
+                      <button type="button" data-blog-delete={a.id} data-title={a.title} class="btn btn-sm bg-red-50 text-red-700 hover:bg-red-100">
+                        Hapus
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {articles.length === 0 && (
+            <p class="px-4 py-8 text-center text-sm text-stone-400">Belum ada artikel blog.</p>
+          )}
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal Editor Artikel & SEO -->
+    <div id="blog-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="blog-modal-title">
+      <div class="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-lux sm:p-8">
+        <div class="flex items-start justify-between gap-4 border-b border-sand pb-4">
+          <div>
+            <p class="eyebrow text-gold-dark">Editor Blog &amp; SEO</p>
+            <h2 id="blog-modal-title" class="mt-1 font-display text-xl font-semibold text-ink">Tulis Artikel Baru</h2>
+          </div>
+          <button type="button" data-close-blog-modal aria-label="Tutup" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl text-stone-400 hover:bg-cream hover:text-ink">&times;</button>
+        </div>
+
+        <form id="blog-form" class="mt-5 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="id" />
+          <div class="sm:col-span-2">
+            <label class="form-label" for="bl-title">Judul Artikel *</label>
+            <input id="bl-title" name="title" required class="field-input" placeholder="Panduan Investasi Kos Eksklusif Tembalang" />
+          </div>
+          <div>
+            <label class="form-label" for="bl-slug">Slug URL (otomatis jika kosong)</label>
+            <input id="bl-slug" name="slug" class="field-input font-mono" placeholder="panduan-investasi-kos-tembalang" />
+          </div>
+          <div>
+            <label class="form-label" for="bl-category">Kategori</label>
+            <input id="bl-category" name="category" class="field-input" value="Edukasi Investasi" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="bl-thumb">URL Thumbnail Gambar</label>
+            <input id="bl-thumb" name="thumbnail_url" type="url" class="field-input" placeholder="https://images.unsplash.com/..." />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="bl-excerpt">Ringkasan Singkat (Excerpt)</label>
+            <textarea id="bl-excerpt" name="excerpt" rows="2" class="field-input" placeholder="Ringkasan singkat yang tampil di kartu blog…"></textarea>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label" for="bl-content">Konten Artikel (Markdown) *</label>
+            <textarea id="bl-content" name="content_md" rows="8" required class="field-input font-mono" placeholder="## Subjudul&#10;&#10;Paragraf isi artikel dengan **teks tebal** dan [tautan](/investasi)."></textarea>
+          </div>
+          <div class="sm:col-span-2 rounded-2xl border border-sand bg-ivory p-4">
+            <p class="eyebrow text-gold-dark">Pengaturan SEO Meta</p>
+            <div class="mt-3 grid gap-3">
+              <div>
+                <label class="form-label" for="bl-seo-title">Meta Title</label>
+                <input id="bl-seo-title" name="seo_title" class="field-input" placeholder="Judul SEO khusus (maks. 60 karakter disarankan)" />
+              </div>
+              <div>
+                <label class="form-label" for="bl-seo-desc">Meta Description</label>
+                <textarea id="bl-seo-desc" name="seo_desc" rows="2" class="field-input" placeholder="Deskripsi singkat untuk hasil pencarian Google (maks. 160 karakter disarankan)"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="bl-published" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-ink">
+              <input id="bl-published" name="is_published" type="checkbox" checked class="h-5 w-5 accent-[#C5A059]" />
+              Terbitkan artikel langsung ke /blog
+            </label>
+          </div>
+
+          <p id="blog-msg" class="hidden text-sm font-medium sm:col-span-2" role="status"></p>
+          <div class="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+            <button type="button" data-close-blog-modal class="btn btn-outline min-h-[44px]">Batal</button>
+            <button type="submit" id="blog-submit-btn" class="btn btn-gold min-h-[44px]">Simpan Artikel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </AdminShell>
+</MainLayout>
+
+<script define:vars={{ articleEditData }}>
+  const toast = window.__adminToast;
+  const askConfirm = window.__adminConfirm;
+  const modal = document.getElementById('blog-modal');
+  const form = document.getElementById('blog-form');
+  const titleEl = document.getElementById('blog-modal-title');
+  const msgEl = document.getElementById('blog-msg');
+
+  function openModal(id) {
+    if (!form) return;
+    form.reset();
+    msgEl?.classList.add('hidden');
+    if (id) {
+      const a = articleEditData.find((item) => item.id === id);
+      if (!a) return;
+      form.querySelector('[name="id"]').value = a.id;
+      form.querySelector('[name="title"]').value = a.title;
+      form.querySelector('[name="slug"]').value = a.slug;
+      form.querySelector('[name="category"]').value = a.category;
+      form.querySelector('[name="thumbnail_url"]').value = a.thumbnail_url;
+      form.querySelector('[name="excerpt"]').value = a.excerpt;
+      form.querySelector('[name="content_md"]').value = a.content_md;
+      form.querySelector('[name="seo_title"]').value = a.seo_title;
+      form.querySelector('[name="seo_desc"]').value = a.seo_desc;
+      form.querySelector('[name="is_published"]').checked = Boolean(a.is_published);
+      if (titleEl) titleEl.textContent = `Edit: ${a.title}`;
+    } else {
+      form.querySelector('[name="id"]').value = '';
+      form.querySelector('[name="is_published"]').checked = true;
+      if (titleEl) titleEl.textContent = 'Tulis Artikel Baru';
+    }
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+  }
+
+  function closeModal() {
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+  }
+
+  document.getElementById('blog-add-btn')?.addEventListener('click', () => openModal());
+  document.querySelectorAll('[data-blog-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => openModal(btn.getAttribute('data-blog-edit')));
+  });
+  document.querySelectorAll('[data-close-blog-modal]').forEach((btn) => btn.addEventListener('click', closeModal));
+  modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('blog-submit-btn');
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '');
+    const payload = {
+      id: id || undefined,
+      title: String(fd.get('title') || ''),
+      slug: String(fd.get('slug') || ''),
+      category: String(fd.get('category') || ''),
+      thumbnail_url: String(fd.get('thumbnail_url') || ''),
+      excerpt: String(fd.get('excerpt') || ''),
+      content_md: String(fd.get('content_md') || ''),
+      seo_title: String(fd.get('seo_title') || ''),
+      seo_desc: String(fd.get('seo_desc') || ''),
+      is_published: fd.get('is_published') === 'on',
+    };
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Menyimpan…';
+    }
+    try {
+      const res = await fetch(id ? '/api/admin/blog/update' : '/api/admin/blog/create', {
+        method: id ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || 'Gagal menyimpan artikel.');
+      sessionStorage.setItem('admin-toast', id ? 'Artikel & pengaturan SEO diperbarui.' : 'Artikel baru diterbitkan.');
+      window.location.reload();
+    } catch (err) {
+      if (msgEl) {
+        msgEl.className = 'text-sm font-medium text-red-700 sm:col-span-2';
+        msgEl.textContent = err?.message || 'Gagal menyimpan artikel.';
+        msgEl.classList.remove('hidden');
+      }
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Simpan Artikel';
+      }
+    }
+  });
+
+  document.querySelectorAll('[data-blog-toggle]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-blog-toggle');
+      const nextPub = btn.getAttribute('data-published') !== 'true';
+      try {
+        const res = await fetch('/api/admin/blog/update', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, is_published: nextPub }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) throw new Error(json.error || 'Gagal memperbarui status.');
+        sessionStorage.setItem('admin-toast', nextPub ? 'Artikel diterbitkan.' : 'Artikel disimpan sebagai draft.');
+        window.location.reload();
+      } catch (err) {
+        toast(err?.message || 'Gagal mengubah status.', false);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-blog-delete]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-blog-delete');
+      const title = btn.getAttribute('data-title') || 'artikel ini';
+      const ok = await askConfirm('Hapus artikel?', `Artikel "${title}" akan dihapus permanen.`);
+      if (!ok) return;
+      try {
+        const res = await fetch('/api/admin/blog/delete', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) throw new Error(json.error || 'Gagal menghapus artikel.');
+        sessionStorage.setItem('admin-toast', `Artikel "${title}" dihapus.`);
+        window.location.reload();
+      } catch (err) {
+        toast(err?.message || 'Gagal menghapus artikel.', false);
+      }
+    });
+  });
+</script>

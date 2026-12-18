@@ -4,16 +4,25 @@ import FloatingActions from '../components/FloatingActions.astro';
 interface Props {
   title: string;
   description?: string;
+  ogImage?: string;
+  ogType?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const {
   title,
   description = 'The Tjakra adalah rumah kost eksklusif & smart living di Jl. Mulawarman Raya, Tembalang - Banyumanik, Kota Semarang.',
+  ogImage: customOgImage,
+  ogType = 'website',
+  jsonLd,
 } = Astro.props;
 
 const isAdminPage = Astro.url.pathname.startsWith('/admin');
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).toString();
-const ogImage = new URL('/THE%20TJAKRA.png', Astro.url.origin).toString();
+const ogImage = customOgImage
+  ? (/^https?:\/\//i.test(customOgImage) ? customOgImage : new URL(customOgImage, Astro.url.origin).toString())
+  : new URL('/THE%20TJAKRA.png', Astro.url.origin).toString();
+const extraJsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---
 
 <!doctype html>
@@ -27,11 +36,11 @@ const ogImage = new URL('/THE%20TJAKRA.png', Astro.url.origin).toString();
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
-    <meta name="theme-color" content="#101216" />
+    <meta name="theme-color" content="#0F3D2E" />
     {isAdminPage && <meta name="robots" content="noindex, nofollow" />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:locale" content="id_ID" />
@@ -59,6 +68,12 @@ const ogImage = new URL('/THE%20TJAKRA.png', Astro.url.origin).toString();
           }
         </script>
       )
+    }
+    {
+      !isAdminPage &&
+        extraJsonLdList.map((schema) => (
+          <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+        ))
     }
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -127,9 +142,9 @@ const ogImage = new URL('/THE%20TJAKRA.png', Astro.url.origin).toString();
           line-height: 1.25 !important;
         }
       }
-      /* iOS Safari: font input <16px memicu auto-zoom saat fokus — paksa 16px hanya di mobile */
-      @media (max-width: 767px) {
-        input:not([type='checkbox']):not([type='radio']):not([type='file']),
+      /* iOS Safari: font input <16px memicu auto-zoom saat fokus — paksa minimal 16px di mobile/tablet */
+      @media (max-width: 1023px) {
+        input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
         select,
         textarea {
           font-size: 16px !important;
@@ -185,19 +200,19 @@ const ogImage = new URL('/THE%20TJAKRA.png', Astro.url.origin).toString();
         box-shadow: none;
       }
       .btn-gold {
-        background: #ac8650;
+        background: #c5a059;
         color: #101216;
-        box-shadow: 0 10px 36px -14px rgb(18 20 23 / 0.35);
+        box-shadow: 0 10px 36px -14px rgb(15 61 46 / 0.35);
       }
       .btn-gold:hover {
-        background: #c9ab71;
+        background: #d8ba7c;
       }
       .btn-dark {
-        background: #101216;
+        background: #0f3d2e;
         color: #fff;
       }
       .btn-dark:hover {
-        background: #2e3742;
+        background: #165b45;
       }
       .btn-outline {
         background: transparent;

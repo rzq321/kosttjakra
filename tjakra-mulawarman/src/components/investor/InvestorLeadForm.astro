@@ -7,9 +7,10 @@ interface Pkg {
 
 interface Props {
   packages: Pkg[];
+  source?: string;
 }
 
-const { packages } = Astro.props;
+const { packages, source = 'investasi' } = Astro.props;
 const defaultDp = packages[0]?.dpPercentage ?? 20;
 const inputCls =
   'w-full rounded-xl border border-sand bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
@@ -25,6 +26,7 @@ const labelCls = 'form-label';
         Tim sales kami akan mengirimkan brosur lengkap dan mengkonfirmasi jadwal survei via WhatsApp Anda.
       </p>
       <form id="investor-lead-form" class="mt-5 grid gap-3 sm:grid-cols-2">
+        <input type="hidden" name="source" value={source} />
         <div>
           <label for="lead-name" class={labelCls}>Nama Lengkap *</label>
           <input id="lead-name" name="fullName" required placeholder="Nama Anda" class={inputCls} />

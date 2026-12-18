@@ -1,4 +1,4 @@
-import { PrismaClient, RoomStatus, BookingStatus, Role, SourceType, KostCategory } from '@prisma/client';
+import { PrismaClient, RoomStatus, BookingStatus, Role, SourceType, KostCategory, ClusterUnitStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { reconcileInternalRooms } from '../src/lib/roomSync';
 
@@ -264,6 +264,103 @@ async function main() {
 
   // Sinkronkan KostRoom internal dengan Room (sumber kebenaran panel Kamar)
   await reconcileInternalRooms(prisma);
+
+  // === Siteplan Unit Cluster (Blok/Kavling Interaktif) ===
+  const clusterUnits = [
+    // The Tjakra Mulawarman
+    { clusterSlug: 'mulawarman', unitCode: 'A1', block: 'A', typeName: 'Kost 12 Kamar', totalRooms: 12, landArea: 140, buildingArea: 220, price: BigInt(2400000000), status: ClusterUnitStatus.SOLD, gridRow: 1, gridCol: 1, notes: 'Hadap Jl. Mulawarman Raya' },
+    { clusterSlug: 'mulawarman', unitCode: 'A2', block: 'A', typeName: 'Kost 12 Kamar', totalRooms: 12, landArea: 140, buildingArea: 220, price: BigInt(2400000000), status: ClusterUnitStatus.BOOKED, gridRow: 1, gridCol: 2, notes: 'Unit strategis dekat gate' },
+    { clusterSlug: 'mulawarman', unitCode: 'A3', block: 'A', typeName: 'Kost 12 Kamar', totalRooms: 12, landArea: 145, buildingArea: 225, price: BigInt(2450000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 1, gridCol: 3, notes: 'Siap bangun / SHM ready' },
+    { clusterSlug: 'mulawarman', unitCode: 'A4', block: 'A', typeName: 'Kost 20 Kamar', totalRooms: 20, landArea: 210, buildingArea: 360, price: BigInt(3500000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 1, gridCol: 4, notes: 'Kavling hoek akses 2 muka' },
+    { clusterSlug: 'mulawarman', unitCode: 'B1', block: 'B', typeName: 'Kost 12 Kamar', totalRooms: 12, landArea: 140, buildingArea: 220, price: BigInt(2400000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 2, gridCol: 1, notes: 'Row jalan 8 meter' },
+    { clusterSlug: 'mulawarman', unitCode: 'B2', block: 'B', typeName: 'Kost 12 Kamar', totalRooms: 12, landArea: 140, buildingArea: 220, price: BigInt(2400000000), status: ClusterUnitStatus.SOLD, gridRow: 2, gridCol: 2, notes: 'Sudah beroperasi penuh' },
+    { clusterSlug: 'mulawarman', unitCode: 'B3', block: 'B', typeName: 'Kost 12 Kamar', totalRooms: 12, landArea: 140, buildingArea: 220, price: BigInt(2400000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 2, gridCol: 3, notes: 'Unit favorit dekat taman' },
+    { clusterSlug: 'mulawarman', unitCode: 'B7', block: 'B', typeName: 'Kost 20 Kamar', totalRooms: 20, landArea: 205, buildingArea: 355, price: BigInt(3500000000), status: ClusterUnitStatus.BOOKED, gridRow: 2, gridCol: 4, notes: 'Dalam proses akad KPR' },
+
+    // The Tjakra Kost Residence
+    { clusterSlug: 'kost-residence', unitCode: 'A1', block: 'A', typeName: 'Tipe 12 Kamar', totalRooms: 12, landArea: 145, buildingArea: 230, price: BigInt(2400000000), status: ClusterUnitStatus.SOLD, gridRow: 1, gridCol: 1, notes: 'Unit percontohan aktif' },
+    { clusterSlug: 'kost-residence', unitCode: 'A2', block: 'A', typeName: 'Tipe 12 Kamar', totalRooms: 12, landArea: 145, buildingArea: 230, price: BigInt(2400000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 1, gridCol: 2, notes: 'Hadap selatan, bebas banjir' },
+    { clusterSlug: 'kost-residence', unitCode: 'A3', block: 'A', typeName: 'Tipe 20 Kamar', totalRooms: 20, landArea: 215, buildingArea: 365, price: BigInt(3500000000), status: ClusterUnitStatus.BOOKED, gridRow: 1, gridCol: 3, notes: 'Booking fee diterima' },
+    { clusterSlug: 'kost-residence', unitCode: 'A4', block: 'A', typeName: 'Tipe 20 Kamar', totalRooms: 20, landArea: 220, buildingArea: 370, price: BigInt(3550000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 1, gridCol: 4, notes: 'Hoek premium 20 kamar' },
+    { clusterSlug: 'kost-residence', unitCode: 'B1', block: 'B', typeName: 'Tipe 12 Kamar', totalRooms: 12, landArea: 145, buildingArea: 230, price: BigInt(2400000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 2, gridCol: 1, notes: 'Full furnish + AC + Smart Lock' },
+    { clusterSlug: 'kost-residence', unitCode: 'B2', block: 'B', typeName: 'Tipe 12 Kamar', totalRooms: 12, landArea: 145, buildingArea: 230, price: BigInt(2400000000), status: ClusterUnitStatus.SOLD, gridRow: 2, gridCol: 2, notes: 'Terjual kepada investor Jakarta' },
+    { clusterSlug: 'kost-residence', unitCode: 'B7', block: 'B', typeName: 'Tipe 20 Kamar', totalRooms: 20, landArea: 210, buildingArea: 360, price: BigInt(3500000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 2, gridCol: 3, notes: 'Promo hemat Rp400 juta berlaku' },
+    { clusterSlug: 'kost-residence', unitCode: 'B8', block: 'B', typeName: 'Tipe 20 Kamar', totalRooms: 20, landArea: 210, buildingArea: 360, price: BigInt(3500000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 2, gridCol: 4, notes: 'Dekat area parkir mobil' },
+
+    // The Tjakra Town House
+    { clusterSlug: 'town-house', unitCode: 'T1', block: 'T', typeName: 'Mezzanine Town House', totalRooms: 8, landArea: 112, buildingArea: 165, price: BigInt(1950000000), status: ClusterUnitStatus.SOLD, gridRow: 1, gridCol: 1, notes: 'Show unit Town House' },
+    { clusterSlug: 'town-house', unitCode: 'T2', block: 'T', typeName: 'Mezzanine Town House', totalRooms: 8, landArea: 112, buildingArea: 165, price: BigInt(1950000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 1, gridCol: 2, notes: 'Carport 2 mobil + taman' },
+    { clusterSlug: 'town-house', unitCode: 'T3', block: 'T', typeName: 'Mezzanine Studio', totalRooms: 10, landArea: 128, buildingArea: 195, price: BigInt(2250000000), status: ClusterUnitStatus.BOOKED, gridRow: 1, gridCol: 3, notes: 'Reserved' },
+    { clusterSlug: 'town-house', unitCode: 'T4', block: 'T', typeName: 'Executive Town House', totalRooms: 12, landArea: 150, buildingArea: 240, price: BigInt(2850000000), status: ClusterUnitStatus.AVAILABLE, gridRow: 1, gridCol: 4, notes: 'Kavling hoek menghadap timur' },
+  ];
+
+  for (const unit of clusterUnits) {
+    await prisma.clusterUnit.upsert({
+      where: {
+        clusterSlug_unitCode: {
+          clusterSlug: unit.clusterSlug,
+          unitCode: unit.unitCode,
+        },
+      },
+      update: {},
+      create: unit,
+    });
+  }
+
+  // === Promo Bulanan Dinamis ===
+  const existingPromo = await prisma.monthlyPromo.findFirst({ where: { title: 'Promo Spesial Akhir Tahun — Hemat Hingga Rp400 Juta' } });
+  if (!existingPromo) {
+    await prisma.monthlyPromo.create({
+      data: {
+        title: 'Promo Spesial Akhir Tahun — Hemat Hingga Rp400 Juta',
+        subtitle: 'Berlaku untuk pembelian unit cluster 12 & 20 kamar dengan skema DP KPR 20% + Free Smart Lock & AC tiap kamar.',
+        badgeText: 'Promo Terbatas Bulan Ini',
+        imageUrl: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=1600&auto=format&fit=crop',
+        clusterSlug: null,
+        ctaLabel: 'Klaim Promo & Minta Brosur',
+        ctaUrl: '#request-brosur',
+        startDate: new Date('2026-01-01'),
+        endDate: new Date('2027-12-31'),
+        isActive: true,
+      },
+    });
+  }
+
+  // === Artikel Blog & Edukasi ===
+  const seedArticles = [
+    {
+      slug: 'panduan-investasi-rumah-kost-eksklusif-tembalang-undip',
+      title: 'Panduan Investasi Rumah Kost Eksklusif di Kawasan UNDIP Tembalang',
+      excerpt: 'Mengapa kawasan Tembalang Semarang menjadi salah satu hotspot passive income properti kost dengan tingkat okupansi stabil sepanjang tahun.',
+      category: 'Edukasi Investasi',
+      thumbnail_url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=80&w=1400&auto=format&fit=crop',
+      seo_title: 'Panduan Investasi Rumah Kost Eksklusif Dekat UNDIP Tembalang | The Tjakra',
+      seo_desc: 'Pelajari analisis okupansi, strategi harga sewa, dan keuntungan manajemen kos profesional di Jl. Mulawarman Raya, Tembalang, Semarang.',
+      content_md: `## Mengapa Tembalang Selalu Diminati Investor Kos?\n\nKawasan **Tembalang – Banyumanik, Kota Semarang** menampung puluhan ribu mahasiswa aktif Universitas Diponegoro (UNDIP), Politeknik Negeri Semarang (Polines), serta tenaga profesional di koridor selatan Semarang.\n\n### 3 Faktor Kunci Keberhasilan Bisnis Kost\n\n1. **Lokasi Dataran Tinggi Bebas Banjir** — Area Jl. Mulawarman Raya berada di kontur tanah tinggi yang sejuk dan nyaman.\n2. **Fasilitas Smart Living** — Penghuni generasi baru memprioritaskan *smart door lock*, WiFi 6 dedicated, kamar mandi dalam, serta keamanan CCTV 24 jam.\n3. **Pengelolaan Profesional On-Site** — Pemilik tidak perlu repot mengurus penagihan sewa, kebersihan, atau perbaikan teknis.\n\n### Simulasikan Potensi Yield Anda\n\nGunakan [Kalkulator ROI The Tjakra](/investasi/kost-residence#simulasi-roi) untuk menghitung proyeksi pendapatan bersih bulanan dan tahunan secara transparan.`,
+      is_published: true,
+      published_at: new Date('2026-12-01'),
+    },
+    {
+      slug: 'tips-memilih-kamar-kost-nyaman-untuk-mahasiswa-dan-eksekutif',
+      title: '5 Kriteria Memilih Kamar Kost Eksklusif untuk Mahasiswa & Eksekutif Muda',
+      excerpt: 'Checklist praktis sebelum booking kamar kost di Semarang: keamanan smart lock, akses kampus, hingga transparansi biaya bulanan.',
+      category: 'Tips Penghuni',
+      thumbnail_url: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?q=80&w=1400&auto=format&fit=crop',
+      seo_title: '5 Tips Memilih Kost Eksklusif Dekat UNDIP Semarang | The Tjakra',
+      seo_desc: 'Checklist lengkap memilih kamar kost eksklusif di Tembalang Semarang: akses cepat ke UNDIP, sistem smart lock, parkir luas, dan bebas banjir.',
+      content_md: `## Memilih Hunian yang Mendukung Produktivitas\n\nTinggal di kost tidak hanya soal tempat tidur. Bagi mahasiswa pascasarjana maupun karyawan, lingkungan tenang dan fasilitas kerja ergonomis menjadi penentu kenyamanan.\n\n### Hal yang Wajib Diperiksa Saat Survei\n\n- **Keamanan Berlapis**: Pastikan tersedia akses kartu/PIN *smart door lock* dan pengawasan CCTV 24 jam.\n- **Kualitas Jaringan Internet**: WiFi stabil untuk kuliah daring maupun kerja jarak jauh.\n- **Lingkungan Bebas Banjir & Parkir Aman**: Kawasan Mulawarman Raya memiliki akses lebar dan area parkir beratap.\n\nIngin cek ketersediaan kamar real-time? Kunjungi [Direktori Sewa Kamar Kost The Tjakra](/kost).`,
+      is_published: true,
+      published_at: new Date('2026-12-10'),
+    },
+  ];
+
+  for (const art of seedArticles) {
+    await prisma.article.upsert({
+      where: { slug: art.slug },
+      update: {},
+      create: art,
+    });
+  }
 
   console.log('Seeding selesai! Admin: admin@tjakramulawarman.id');
 }

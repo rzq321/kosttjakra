@@ -25,6 +25,11 @@ const errorParam = Astro.url.searchParams.get('error');
             Email atau kata sandi pengelola tidak valid.
           </div>
         )}
+        {errorParam === 'forbidden' && (
+          <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            Akun Anda tidak memiliki izin akses ke halaman pengelola tersebut.
+          </div>
+        )}
         {errorParam === 'db' && (
           <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
             Gagal terhubung ke database PostgreSQL. Pastikan database aktif dan seed sudah dijalankan.

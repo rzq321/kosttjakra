@@ -61,6 +61,18 @@ enum TenantOccupation {
   KARYAWAN
 }
 
+enum ClusterUnitStatus {
+  AVAILABLE
+  BOOKED
+  SOLD
+}
+
+enum MitraApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id         String         @id @default(cuid())
   email      String         @unique
@@ -192,11 +204,12 @@ model KostProperty {
   generalFacilities  String[]
   rules              String[]     @default([])
   commissionNotes    String?
-  isVerified         Boolean      @default(false)
-  isPublished        Boolean      @default(false)
+  isVerified         Boolean             @default(false)
+  isPublished        Boolean             @default(false)
+  approvalStatus     MitraApprovalStatus @default(APPROVED)
   rooms              KostRoom[]
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
 }
 
 model KostRoom {
@@ -237,4 +250,58 @@ model RoomBooking {
   notes                String?
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
+}
+
+// === Fase PRD Website The Tjakra (additive) ===
+
+model ClusterUnit {
+  id           String            @id @default(cuid())
+  clusterSlug  String
+  unitCode     String
+  block        String
+  typeName     String
+  totalRooms   Int               @default(12)
+  landArea     Int?
+  buildingArea Int?
+  price        BigInt?
+  status       ClusterUnitStatus @default(AVAILABLE)
+  gridRow      Int               @default(1)
+  gridCol      Int               @default(1)
+  notes        String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@unique([clusterSlug, unitCode])
+}
+
+model MonthlyPromo {
+  id          String   @id @default(cuid())
+  title       String
+  subtitle    String?
+  badgeText   String?
+  imageUrl    String?
+  clusterSlug String?
+  ctaLabel    String?
+  ctaUrl      String?
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Article {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  title         String
+  excerpt       String?
+  content_md    String
+  thumbnail_url String?
+  category      String    @default("Edukasi Investasi")
+  seo_title     String?
+  seo_desc      String?
+  is_published  Boolean   @default(true)
+  published_at  DateTime? @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
